@@ -1,0 +1,47 @@
+# Team 24 · No4 — Quản lý thư viện
+
+Đồ án cuối kỳ xây dựng hệ thống quản lý thư viện cho thủ thư và bạn đọc. Bạn đọc tra cứu sách trên web, mượn và trả sách tại quầy, rồi theo dõi hoặc gia hạn phiếu của mình trên hệ thống.
+
+## Phạm vi chức năng
+
+| Vai trò | Chức năng |
+| --- | --- |
+| **Thủ thư (Admin)** | Quản lý thể loại, sách và bạn đọc. Lập phiếu mượn, ghi nhận trả sách, gia hạn, tra cứu lịch sử và theo dõi phiếu sắp đến hạn hoặc quá hạn. |
+| **Bạn đọc (User)** | Đăng ký và kích hoạt qua email, quản lý hồ sơ, tìm sách còn trong kho, xem sách đang mượn và lịch sử đã trả, tự gia hạn phiếu đủ điều kiện. |
+
+### Quy định mượn và gia hạn
+
+| Loại bạn đọc | Số cuốn mượn cùng lúc | Thời hạn mượn | Gia hạn |
+| --- | ---: | ---: | --- |
+| Sinh viên | 5 | 14 ngày | Thêm 7 ngày, tối đa 1 lần mỗi phiếu |
+| Giáo viên | 10 | 30 ngày | Thêm 7 ngày, tối đa 1 lần mỗi phiếu |
+
+- Số sách còn lại bằng tổng số cuốn trừ số phiếu chưa trả. Khi lập phiếu, API kiểm tra lại tồn kho trong giao dịch để chỉ một yêu cầu thành công nếu hai thủ thư cùng cho mượn cuốn cuối.
+- Bạn đọc phải có tài khoản hoạt động, còn lượt mượn, không có sách quá hạn và chưa mượn đầu sách đang chọn. Phiếu được gia hạn khi chưa trả, chưa quá hạn và còn lượt gia hạn.
+- API kiểm tra vai trò và quyền sở hữu phiếu. Luồng tài khoản gửi email thật theo yêu cầu của đề.
+
+## Công nghệ
+
+- **Backend (`final-api`)** dùng bộ khung PHP của giảng viên để kết nối cơ sở dữ liệu và cung cấp API JSON.
+- **Frontend (`final-frontend`)** dùng Vue và gọi `final-api`.
+- Phiên bản theo tài liệu môn học gồm **PHP 8.6.x**, **Vue 3.5.x** và **Node.js 26.x LTS**. SQL tạo bảng và dữ liệu mẫu đi kèm để kiểm thử.
+
+## Phân công và tiến độ
+
+Mỗi người phụ trách trọn phần việc của mình từ cơ sở dữ liệu, API đến giao diện.
+
+| Phần việc | Tuần 2 (T2) | Tuần 4 (T4) | Tuần 5 (T5) |
+| --- | --- | --- | --- |
+| **A · Tài khoản và bạn đọc** | Đăng nhập, đăng xuất, phân quyền phía server, khung trang chủ | Quản lý và thêm bạn đọc, đăng ký, kích hoạt, quên hoặc đặt lại mật khẩu, gửi email thật | Hồ sơ bạn đọc |
+| **B · Kho sách và tra cứu** | Tìm kiếm và thêm thể loại | Sửa thể loại, tìm kiếm, thêm và sửa sách | Sửa thông tin bạn đọc, tra cứu sách cho bạn đọc |
+| **C · Mượn, trả và gia hạn** | Lịch sử mượn theo sách hoặc bạn đọc | Lập phiếu mượn, sổ cái mượn–trả, gia hạn và lọc phiếu quá hạn | Sách của tôi và tổng quan trên trang chủ thủ thư |
+
+Phần nâng cao gồm tác vụ định kỳ xóa tài khoản chưa kích hoạt, cửa sổ chi tiết sách hoặc lịch sử mượn và xem ảnh bìa lớn.
+
+## Nghiệm thu
+
+Demo luồng **bạn đọc → tra cứu sách → lập phiếu mượn → gia hạn → trả → cập nhật kho và lịch sử**. Kiểm thử mượn cuốn cuối đồng thời, phiếu quá hạn, gia hạn sai điều kiện hoặc gia hạn phiếu của người khác, và thao tác trả lặp.
+
+Hồ sơ cuối kỳ gồm mã nguồn, SQL và dữ liệu mẫu, hướng dẫn cài đặt và tài khoản demo, checklist chức năng, kết quả kiểm thử, báo cáo và đóng góp từng thành viên.
+
+Repo đang ở giai đoạn khởi tạo. Hướng dẫn chạy và tài khoản demo sẽ được bổ sung cùng mã nguồn.
