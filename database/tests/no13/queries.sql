@@ -42,6 +42,7 @@ ORDER BY loan_count DESC, u.id ASC;
 SELECT t.id, b.id AS book_id, b.name AS book_name, b.isbn, c.name AS category_name,
     u.id AS user_id, u.user_code, u.name AS reader_name, u.type AS reader_type,
     t.borrowed_date, t.return_plan_date, t.return_actual_date, t.renew_count,
+    GREATEST(DATEDIFF(COALESCE(t.return_actual_date, @no13_today), t.return_plan_date), 0) AS late_days,
     CASE WHEN t.return_actual_date > t.return_plan_date THEN 'returned_late'
          WHEN t.return_actual_date IS NOT NULL THEN 'returned'
          WHEN t.return_plan_date < @no13_today THEN 'overdue'
