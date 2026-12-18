@@ -44,4 +44,28 @@ Demo luồng **bạn đọc → tra cứu sách → lập phiếu mượn → gi
 
 Hồ sơ cuối kỳ gồm mã nguồn, SQL và dữ liệu mẫu, hướng dẫn cài đặt và tài khoản demo, checklist chức năng, kết quả kiểm thử, báo cáo và đóng góp từng thành viên.
 
-Repo đang ở giai đoạn khởi tạo. Hướng dẫn chạy và tài khoản demo sẽ được bổ sung cùng mã nguồn.
+## Chạy bản T2 trên máy cá nhân
+
+Tạo cơ sở dữ liệu MySQL trống tên `library_db`. Từ thư mục gốc của repo, mở MySQL bằng `mysql -u root -p library_db` rồi chạy lần lượt các lệnh sau một lần.
+
+```sql
+SOURCE database/auth.sql
+SOURCE database/catalog.sql
+SOURCE database/seed_auth.sql
+SOURCE database/seed_catalog.sql
+```
+
+PHP cần bật `pdo_mysql` và `mbstring`. API mặc định kết nối `127.0.0.1:3306` bằng `root` với mật khẩu trống. Có thể đặt các biến môi trường `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` và `DB_PASS` trước khi chạy PHP.
+
+Chạy `php -S 127.0.0.1:8000 -t final-api` từ thư mục gốc. Trong terminal thứ hai, chạy `npm ci --prefix final-frontend`, sau đó chạy `npm run dev --prefix final-frontend` và mở [trang đăng nhập](http://localhost:5173).
+
+| Tài khoản demo | Vai trò hoặc trạng thái | ID |
+| --- | --- | --- |
+| `admin001` | Thủ thư | 1 |
+| `an@example.com`, `nam@example.com` | Sinh viên | 13001, 13003 |
+| `ha@example.com` | Giáo viên | 13002 |
+| `locked@example.com`, `pending@example.com` | Bị khóa, chờ kích hoạt | 13004, 13005 |
+
+Mật khẩu demo là `Library24!`. Chạy `node tests/auth.mjs` khi API đang hoạt động để kiểm tra đăng nhập, phân quyền và đăng xuất trên dữ liệu mẫu.
+
+Các API cần phiên đăng nhập nạp `final-api/helpers/auth.php`, gọi `start_auth_session()` rồi dùng `require_admin()` cho thủ thư hoặc `require_role('user')` cho bạn đọc. Hàm trả về tài khoản đã xác thực để lấy ID phía server.

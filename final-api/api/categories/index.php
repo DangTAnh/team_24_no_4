@@ -2,36 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/auth.php';
 
-send_cors_headers();
+start_auth_session();
 require_admin();
-
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-try {
-    $pdo = get_pdo();
-} catch (Throwable $e) {
-    json_response([
-        'success' => false,
-        'message' => 'Không thể kết nối cơ sở dữ liệu.',
-    ], 500);
-}
-
+$method = require_method(['GET', 'POST']);
 if ($method === 'GET') {
-    handle_list_categories($pdo);
+    handle_list_categories(db());
 }
-
-if ($method === 'POST') {
-    handle_create_category($pdo);
-}
-
-json_response([
-    'success' => false,
-    'message' => 'Phương thức không được hỗ trợ.',
-], 405);
+handle_create_category(db());
 
 function escape_like(string $value): string
 {
@@ -86,16 +65,13 @@ function handle_list_categories(PDO $pdo): never
 
     $items = $listStmt->fetchAll();
 
-    json_response([
-        'success' => true,
-        'data' => [
-            'items' => $items,
-            'total' => $total,
-            'page' => $page,
-            'limit' => $limit,
-            'total_pages' => $totalPages,
-            'query' => $query,
-        ],
+    json_response(true, '', [
+        'items' => $items,
+        'total' => $total,
+        'page' => $page,
+        'limit' => $limit,
+        'total_pages' => $totalPages,
+        'query' => $query,
     ]);
 }
 
@@ -153,23 +129,14 @@ function handle_create_category(PDO $pdo): never
     }
 
     if ($errors !== []) {
-        json_response([
-            'success' => false,
-            'message' => 'Dữ liệu thể loại chưa hợp lệ.',
-            'errors' => $errors,
-        ], 422);
+        throw new ApiException(422, 'Dữ liệu thể loại chưa hợp lệ.', $errors);
     }
 
-    $validateOnly = ($_GET['validate_only'] ?? '') === '1';
-    if ($validateOnly) {
-        json_response([
-            'success' => true,
-            'message' => 'Dữ liệu hợp lệ.',
-            'data' => [
-                'code' => $code,
-                'name' => $name,
-                'sort_order' => $sortOrder,
-            ],
+    if (($_GET['validate_only'] ?? '') === '1') {
+        json_response(true, 'Dữ liệu hợp lệ.', [
+            'code' => $code,
+            'name' => $name,
+            'sort_order' => $sortOrder,
         ]);
     }
 
@@ -190,25 +157,12 @@ function handle_create_category(PDO $pdo): never
         $fetchStmt->execute([':id' => $newId]);
         $created = $fetchStmt->fetch();
 
-        json_response([
-            'success' => true,
-            'message' => 'Bạn đã đăng ký thành công thể loại.',
-            'data' => $created,
-        ], 201);
+        json_response(true, 'Bạn đã đăng ký thành công thể loại.', $created, 201);
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') {
-            json_response([
-                'success' => false,
-                'message' => 'Mã hoặc tên thể loại đã tồn tại.',
-                'errors' => [
-                    'code' => 'Mã hoặc tên thể loại đã tồn tại.',
-                ],
-            ], 422);
+            $message = 'Mã hoặc tên thể loại đã tồn tại.';
+            throw new ApiException(422, $message, ['code' => $message]);
         }
-
-        json_response([
-            'success' => false,
-            'message' => 'Không thể lưu thể loại vào cơ sở dữ liệu.',
-        ], 500);
+        throw $e;
     }
 }

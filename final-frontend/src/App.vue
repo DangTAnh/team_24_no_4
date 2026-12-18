@@ -1,139 +1,150 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import CategoryList from './components/CategoryList.vue'
 import CategoryCreateFlow from './components/CategoryCreateFlow.vue'
-import { getSession, logoutDemo, switchDemoRole } from './api/categories'
+import LoginForm from './components/LoginForm.vue'
+import { getSession, logout } from './api/auth'
 
-const activeTab = ref('list') // 'list' | 'create'
-const currentUser = ref(null)
-const reloadTrigger = ref(0)
-const authBusy = ref(false)
+const account = ref(null)
+const loading = ref(true)
+const signingOut = ref(false)
+const message = ref('')
+const page = ref('home')
+const menu = ref(null)
+const isAdmin = computed(() => account.value?.role === 'admin')
+const adminSections = ['Sách', 'Bạn đọc', 'Mượn sách', 'Sổ cái', 'Lịch sử mượn']
+const readerSections = ['Tra cứu sách', 'Sách của tôi', 'Hồ sơ']
 
-async function refreshSession() {
+function setAccount(user) {
+  account.value = user
+  page.value = 'home'
+  message.value = ''
+}
+
+function expireSession() {
+  setAccount(null)
+  message.value = 'Phiên đã hết hạn. Vui lòng đăng nhập lại.'
+}
+
+function closeMenu(event) {
+  if (menu.value && !menu.value.contains(event.target)) {
+    menu.value.open = false
+  }
+}
+
+async function signOut() {
+  signingOut.value = true
   try {
-    const data = await getSession()
-    currentUser.value = data.user || null
+    await logout()
+    setAccount(null)
   } catch {
-    currentUser.value = null
-  }
-}
-
-async function handleSwitchRole(role) {
-  authBusy.value = true
-  try {
-    const data = await switchDemoRole(role)
-    currentUser.value = data.user || null
-    reloadTrigger.value += 1
+    message.value = 'Đăng xuất thất bại. Vui lòng thử lại.'
   } finally {
-    authBusy.value = false
+    signingOut.value = false
   }
-}
-
-async function handleLogout() {
-  authBusy.value = true
-  try {
-    await logoutDemo()
-    currentUser.value = null
-    reloadTrigger.value += 1
-  } finally {
-    authBusy.value = false
-  }
-}
-
-function handleCreated() {
-  reloadTrigger.value += 1
-}
-
-function goBackToList() {
-  activeTab.value = 'list'
-  reloadTrigger.value += 1
 }
 
 onMounted(async () => {
-  await refreshSession()
-  if (!currentUser.value) {
-    await handleSwitchRole('admin')
+  document.addEventListener('click', closeMenu)
+  window.addEventListener('session-expired', expireSession)
+  try {
+    const data = await getSession()
+    setAccount(data.user)
+  } catch {
+    message.value = 'Không thể kiểm tra phiên đăng nhập. Hãy kiểm tra kết nối API.'
+  } finally {
+    loading.value = false
   }
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', closeMenu)
+  window.removeEventListener('session-expired', expireSession)
 })
 </script>
 
 <template>
   <main class="layout">
-    <header class="topbar">
-      <div>
-        <h1>Quản lý Thể loại sách</h1>
-        <p class="topbar-subtitle">Phân hệ B · No2–No3 (Tìm kiếm, phân trang &amp; thêm thể loại)</p>
-      </div>
+    <p v-if="message" role="alert">{{ message }}</p>
+    <p v-if="loading" role="status">Đang kiểm tra phiên…</p>
+    <LoginForm v-else-if="!account" @authenticated="setAccount" />
+    <template v-else>
+      <header class="topbar">
+        <div>
+          <h1>Thư viện · Team 24</h1>
+          <p class="topbar-subtitle">{{ isAdmin ? 'Thủ thư' : 'Bạn đọc' }}</p>
+        </div>
+        <details ref="menu" @keydown.esc="menu.open = false">
+          <summary>
+            <img v-if="account.avatar" :src="'/web/avatar/' + encodeURIComponent(account.avatar)" alt="" />
+            <span v-else class="avatar" aria-hidden="true"></span>
+            {{ account.login_id || account.name }}
+          </summary>
+          <div class="card account-menu">
+            <small>Đăng nhập lúc {{ account.logged_in_at }}</small>
+            <button v-if="!isAdmin" class="btn" disabled>Hồ sơ</button>
+            <button class="btn" :disabled="signingOut" @click="signOut">Đăng xuất</button>
+          </div>
+        </details>
+      </header>
 
-      <div class="role-bar">
-        <span
-          class="role-badge"
-          :class="{
-            user: currentUser?.role === 'user',
-            guest: !currentUser,
-          }"
-        >
-          {{
-            currentUser
-              ? `${currentUser.name} (${currentUser.role === 'admin' ? 'Thủ thư' : 'Bạn đọc'})`
-              : 'Chưa đăng nhập'
-          }}
-        </span>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="authBusy"
-          @click="handleSwitchRole('admin')"
-        >
-          Phiên Thủ thư
+      <nav v-if="page === 'home'" class="card sections" aria-label="Chức năng thư viện">
+        <button v-if="isAdmin" class="btn btn-primary" @click="page = 'list'">Thể loại</button>
+        <button v-for="label in isAdmin ? adminSections : readerSections" :key="label" class="btn" disabled>
+          {{ label }}
         </button>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="authBusy"
-          @click="handleSwitchRole('user')"
-        >
-          Phiên Bạn đọc
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="authBusy"
-          @click="handleLogout"
-        >
-          Đăng xuất
-        </button>
-      </div>
-    </header>
-
-    <nav class="nav-tabs" aria-label="Chức năng thể loại">
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'list' }"
-        @click="activeTab = 'list'"
-      >
-        Danh sách thể loại (No2)
-      </button>
-      <button
-        type="button"
-        class="tab-btn"
-        :class="{ active: activeTab === 'create' }"
-        @click="activeTab = 'create'"
-      >
-        Thêm thể loại mới (No3)
-      </button>
-    </nav>
-
-    <CategoryList
-      v-if="activeTab === 'list'"
-      :reload-trigger="reloadTrigger"
-      @go-create="activeTab = 'create'"
-    />
-    <CategoryCreateFlow
-      v-else
-      @created="handleCreated"
-      @back-to-list="goBackToList"
-    />
+      </nav>
+      <template v-else-if="isAdmin">
+        <nav class="nav-tabs" aria-label="Quản lý thể loại">
+          <button class="tab-btn" @click="page = 'home'">Trang chủ</button>
+          <button class="tab-btn" :class="{ active: page === 'list' }" @click="page = 'list'">Thể loại</button>
+          <button class="tab-btn" :class="{ active: page === 'create' }" @click="page = 'create'">Thêm thể loại</button>
+        </nav>
+        <CategoryList v-if="page === 'list'" @go-create="page = 'create'" />
+        <CategoryCreateFlow v-else @back-to-list="page = 'list'" />
+      </template>
+    </template>
   </main>
 </template>
+
+<style scoped>
+details {
+  position: relative;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.avatar, img {
+  display: inline-block;
+  vertical-align: middle;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar {
+  background:
+    radial-gradient(circle at 50% 34%, #64748b 5px, transparent 5.5px),
+    radial-gradient(circle at 50% 95%, #64748b 11px, #e2e8f0 11.5px);
+}
+
+.account-menu {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  margin-top: 8px;
+  display: grid;
+  gap: 12px;
+  min-width: 230px;
+  box-shadow: 0 8px 20px #17255412;
+}
+
+.sections, .nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+</style>

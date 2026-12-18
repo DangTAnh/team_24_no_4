@@ -1,60 +1,54 @@
 <?php
-
 declare(strict_types=1);
 
-require_once __DIR__ . '/response.php';
+require_once __DIR__ . '/../app/common/api.php';
+require_once __DIR__ . '/../app/model/account.php';
 
-function ensure_session_started(): void
+function start_auth_session(): void
 {
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        return;
-    }
-
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path' => '/',
-        'httponly' => true,
-        'samesite' => 'Lax',
+    api_init([
+        'http://localhost:5173', 'http://127.0.0.1:5173',
+        'http://localhost:4173', 'http://127.0.0.1:4173',
     ]);
-    session_start();
+    session_start([
+        'name' => 'library_session',
+        'use_strict_mode' => 1,
+        'cookie_httponly' => true,
+        'cookie_secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'cookie_samesite' => 'Lax',
+    ]);
+}
+
+function logout(): void
+{
+    $_SESSION = [];
+    setcookie(session_name(), '', time() - 3600, '/');
+    session_destroy();
 }
 
 function current_user(): ?array
 {
-    ensure_session_started();
-    $user = $_SESSION['user'] ?? null;
-    return is_array($user) ? $user : null;
+    $account = $_SESSION['admin'] ?? $_SESSION['user'] ?? null;
+    if ($account && !account_is_active($account)) {
+        logout();
+        return null;
+    }
+    return $account;
 }
 
-function require_authenticated_user(): array
+function require_role(string $role): array
 {
-    $user = current_user();
-    if ($user === null) {
-        json_response([
-            'success' => false,
-            'message' => 'Phiên đăng nhập không tồn tại hoặc đã hết hạn. Vui lòng đăng nhập lại.',
-        ], 401);
+    $account = current_user();
+    if (!$account) {
+        throw new ApiException(401, 'Vui lòng đăng nhập lại.');
     }
-
-    if (isset($user['status']) && (int) $user['status'] !== 1) {
-        json_response([
-            'success' => false,
-            'message' => 'Tài khoản của bạn đang bị khóa hoặc chưa kích hoạt.',
-        ], 403);
+    if ($account['role'] !== $role) {
+        throw new ApiException(403, 'Bạn không có quyền truy cập chức năng này.');
     }
-
-    return $user;
+    return $account;
 }
 
 function require_admin(): array
 {
-    $user = require_authenticated_user();
-    if (($user['role'] ?? '') !== 'admin') {
-        json_response([
-            'success' => false,
-            'message' => 'Bạn không có quyền truy cập chức năng quản lý thể loại (chỉ dành cho thủ thư).',
-        ], 403);
-    }
-
-    return $user;
+    return require_role('admin');
 }

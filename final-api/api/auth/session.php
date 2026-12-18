@@ -1,70 +1,36 @@
 <?php
-
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../helpers/response.php';
 require_once __DIR__ . '/../../helpers/auth.php';
 
-send_cors_headers();
-ensure_session_started();
-
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+start_auth_session();
+$method = require_method(['GET', 'POST', 'DELETE']);
 
 if ($method === 'GET') {
-    json_response([
-        'success' => true,
-        'data' => [
-            'user' => current_user(),
-        ],
-    ]);
-}
-
-if ($method === 'POST') {
-    $body = read_json_body();
-    $role = $body['role'] ?? 'admin';
-
-    if ($role === 'admin') {
-        $_SESSION['user'] = [
-            'id' => 1,
-            'role' => 'admin',
-            'code' => 'LIB001',
-            'name' => 'Thủ thư Demo',
-            'status' => 1,
-        ];
-    } elseif ($role === 'user') {
-        $_SESSION['user'] = [
-            'id' => 101,
-            'role' => 'user',
-            'code' => 'SV001',
-            'name' => 'Bạn đọc Demo',
-            'status' => 1,
-        ];
-    } else {
-        json_response([
-            'success' => false,
-            'message' => 'Vai trò không hợp lệ (chỉ hỗ trợ admin hoặc user).',
-        ], 422);
-    }
-
-    json_response([
-        'success' => true,
-        'message' => 'Đã chuyển phiên làm việc.',
-        'data' => [
-            'user' => $_SESSION['user'],
-        ],
-    ]);
+    json_response(true, '', ['user' => current_user()]);
 }
 
 if ($method === 'DELETE') {
-    $_SESSION = [];
-    session_destroy();
-    json_response([
-        'success' => true,
-        'message' => 'Đã đăng xuất.',
-    ]);
+    logout();
+    json_response(true, 'Đã đăng xuất.');
 }
 
-json_response([
-    'success' => false,
-    'message' => 'Phương thức không được hỗ trợ.',
-], 405);
+$body = read_json_body();
+$login = is_string($body['login'] ?? null) ? trim($body['login']) : '';
+$password = is_string($body['password'] ?? null) ? $body['password'] : '';
+$errors = [];
+if (mb_strlen($login) < 4) {
+    $errors['login'] = 'Nhập tài khoản có ít nhất 4 ký tự.';
+}
+if (mb_strlen($password) < 6) {
+    $errors['password'] = 'Nhập mật khẩu có ít nhất 6 ký tự.';
+}
+if ($errors) {
+    throw new ApiException(422, 'Vui lòng kiểm tra thông tin đăng nhập.', $errors);
+}
+
+$account = authenticate($login, $password);
+$account['logged_in_at'] = date('Y-m-d H:i');
+session_regenerate_id(true);
+$_SESSION = [$account['role'] => $account];
+json_response(true, 'Đăng nhập thành công.', ['user' => $account]);
