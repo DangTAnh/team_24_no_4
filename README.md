@@ -69,3 +69,18 @@ Chạy `php -S 127.0.0.1:8000 -t final-api` từ thư mục gốc. Trong termina
 Mật khẩu demo là `Library24!`. Chạy `node tests/auth.mjs` khi API đang hoạt động để kiểm tra đăng nhập, phân quyền và đăng xuất trên dữ liệu mẫu.
 
 Các API cần phiên đăng nhập nạp `final-api/helpers/auth.php`, gọi `start_auth_session()` rồi dùng `require_admin()` cho thủ thư hoặc `require_role('user')` cho bạn đọc. Hàm trả về tài khoản đã xác thực để lấy ID phía server.
+
+## No13 — Lịch sử mượn (bản tích hợp local)
+
+Sau bốn file SQL A/B ở hướng dẫn trên, trên database demo mới chạy thêm lần lượt:
+
+```sql
+SOURCE database/loans.sql
+SOURCE database/seed_loans.sql
+```
+
+Seed tích hợp chỉ thêm11 phiếu, dùng sách1–3 theo ISBN trong12 sách mẫu B, bạn đọc13001–13003 và thủ thư1 của A; không tạo/ALTER bảng A/B. Seed kiểm thử độc lập được giữ ngoài bản bàn giao; database chung chỉ dùng seed tích hợp. Đọc `database/tests/no13/README.md` trước khi import.
+
+Đăng nhập thủ thư rồi chọn **Lịch sử mượn**. No13 mặc định theo sách trong12 tháng gần nhất, có tìm theo sách/ISBN và mã/tên bạn đọc, đổi chế độ giữ bộ lọc. Chi tiết là trang riêng, không phải popup nâng cao. Route hash `/lich-su-muon` và `/lich-su-muon/chi-tiet` dùng chung header/auth của ứng dụng; mục Thể loại vẫn giữ luồng hiện có.
+
+API GET `/api/loans/history.php` dùng các tham số `mode`, `book`, `reader`, `from`, `to`; Chi tiết thêm đúng một `book_id` hoặc `user_id`. Chưa đăng nhập401, sai vai trò403, thành công200, đầu vào sai422. API chỉ đọc dữ liệu. Frontend gọi service chung với URL tương đối, không cần fixture. Chọn DB bằng biến môi trường DB_NAME; không sửa cấu hình DB chung để dùng database thử.
