@@ -66,7 +66,11 @@ Chạy `php -S 127.0.0.1:8000 -t final-api` từ thư mục gốc. Trong termina
 | `ha@example.com` | Giáo viên | 13002 |
 | `locked@example.com`, `pending@example.com` | Bị khóa, chờ kích hoạt | 13004, 13005 |
 
-Mật khẩu demo là `Library24!`. Chạy `node tests/auth.mjs` khi API đang hoạt động để kiểm tra đăng nhập, phân quyền và đăng xuất trên dữ liệu mẫu.
+Mật khẩu demo là `Library24!`. Chạy các lệnh sau từ thư mục gốc với cơ sở dữ liệu thử nghiệm đã nạp dữ liệu mẫu.
+
+- `php tests/account.php` kiểm tra ưu tiên email bạn đọc và khóa tài khoản giữa phiên. Test tạo tài khoản tạm trong giao dịch rồi rollback. Dùng cùng cấu hình DB với API.
+- `node tests/auth.mjs` kiểm tra API đăng nhập, phân quyền và đăng xuất khi PHP đang chạy.
+- `node final-frontend/tests/auth.spec.mjs` kiểm tra biểu mẫu và chuyển vai trò giữa hai tab khi PHP và Vite đang chạy. Cài Chromium một lần bằng `node final-frontend/node_modules/playwright/cli.js install chromium --only-shell`.
 
 Các API cần phiên đăng nhập nạp `final-api/helpers/auth.php`, gọi `start_auth_session()` rồi dùng `require_admin()` cho thủ thư hoặc `require_role('user')` cho bạn đọc. Hàm trả về tài khoản đã xác thực để lấy ID phía server.
 

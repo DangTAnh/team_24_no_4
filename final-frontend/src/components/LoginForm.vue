@@ -27,7 +27,7 @@ async function submit() {
 </script>
 
 <template>
-  <form class="card login" @submit.prevent="submit">
+  <form class="card login" novalidate @submit.prevent="submit">
     <div>
       <p class="library-name">Thư viện · Team 24</p>
       <h1>Đăng nhập</h1>

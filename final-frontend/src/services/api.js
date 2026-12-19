@@ -16,8 +16,9 @@ export async function request(path, options = {}) {
   }))
 
   if (!response.ok || payload.success === false) {
-    if (response.status === 401 && path !== '/api/auth/session.php') {
-      window.dispatchEvent(new Event('session-expired'))
+    const accessDenied = response.status === 401 || response.status === 403
+    if (accessDenied && path !== '/api/auth/session.php') {
+      window.dispatchEvent(new Event('access-denied'))
     }
     const error = new Error(payload.message || 'Đã xảy ra lỗi khi gọi API.')
     error.status = response.status
