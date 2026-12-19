@@ -27,6 +27,11 @@ async function search() {
   else await router.push({ name: 'history', query })
 }
 function changeMode(event) {
+  localErrors.value = validateFilters(filters)
+  if (hasLocalErrors.value) {
+    event.target.value = readFilters(route.query).mode
+    return
+  }
   const query = { ...readFilters(route.query), mode: event.target.value }
   router.push({ name: 'history', query })
 }

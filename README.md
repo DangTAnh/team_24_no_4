@@ -88,3 +88,9 @@ Seed tích hợp chỉ thêm11 phiếu, dùng sách1–3 theo ISBN trong12 sách
 Đăng nhập thủ thư rồi chọn **Lịch sử mượn**. No13 mặc định theo sách trong12 tháng gần nhất, có tìm theo sách/ISBN và mã/tên bạn đọc, đổi chế độ giữ bộ lọc. Chi tiết là trang riêng, không phải popup nâng cao. Route hash `/lich-su-muon` và `/lich-su-muon/chi-tiet` dùng chung header/auth của ứng dụng; mục Thể loại vẫn giữ luồng hiện có.
 
 API GET `/api/loans/history.php` dùng các tham số `mode`, `book`, `reader`, `from`, `to`; Chi tiết thêm đúng một `book_id` hoặc `user_id`. Chưa đăng nhập401, sai vai trò403, thành công200, đầu vào sai422. API chỉ đọc dữ liệu. Frontend gọi service chung với URL tương đối, không cần fixture. Chọn DB bằng biến môi trường DB_NAME; không sửa cấu hình DB chung để dùng database thử.
+
+### Kiểm thử hồi quy No13
+
+Khi API và Vite đang chạy trên database thử có seed chung, cung cấp `TEST_ADMIN_LOGIN`, `TEST_READER_LOGIN`, `TEST_PASSWORD` qua biến môi trường rồi chạy `node final-frontend/tests/history.spec.mjs`. Không ghi thông tin đăng nhập vào script hoặc commit file môi trường.
+
+Script dùng Playwright chung. Mặc định dùng Chromium đã cài theo hướng dẫn phía trên; có thể đặt `PLAYWRIGHT_CHROMIUM_EXECUTABLE` để chọn trình duyệt đã cài. `TEST_BASE_URL` tùy chỉnh địa chỉ Vite; `TEST_OUTPUT_DIR` tùy chọn thư mục ngoài repository để lưu kết quả. Các kịch bản kiểm tra ngày sai/đổi chế độ, giữ draft, Back/Forward/hash, khôi phục phiên và 401/403 khi đổi vai trò giữa hai tab.

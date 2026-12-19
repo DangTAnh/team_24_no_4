@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import CategoryList from './components/CategoryList.vue'
 import CategoryCreateFlow from './components/CategoryCreateFlow.vue'
 import LoginForm from './components/LoginForm.vue'
@@ -18,6 +18,12 @@ const menu = ref(null)
 const isAdmin = computed(() => account.value?.role === 'admin')
 const adminSections = ['Sách', 'Bạn đọc', 'Mượn sách', 'Sổ cái', 'Lịch sử mượn']
 const readerSections = ['Tra cứu sách', 'Sách của tôi', 'Hồ sơ']
+
+watch([() => route.fullPath, () => account.value?.role, loading], () => {
+  if (loading.value || isAdmin.value || !isHistoryRoute.value) return
+  page.value = 'home'
+  router.replace({ name: 'home' })
+}, { immediate: true })
 
 function setAccount(user) {
   account.value = user
