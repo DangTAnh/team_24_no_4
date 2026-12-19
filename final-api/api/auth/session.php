@@ -19,11 +19,15 @@ $body = read_json_body();
 $login = is_string($body['login'] ?? null) ? trim($body['login']) : '';
 $password = is_string($body['password'] ?? null) ? $body['password'] : '';
 $errors = [];
-if (mb_strlen($login) < 4) {
-    $errors['login'] = 'Nhập tài khoản có ít nhất 4 ký tự.';
+if ($login === '') {
+    $errors['login'] = 'Hãy nhập login id';
+} elseif (mb_strlen($login) < 4) {
+    $errors['login'] = 'Hãy nhập login id tối thiểu 4 ký tự';
 }
-if (mb_strlen($password) < 6) {
-    $errors['password'] = 'Nhập mật khẩu có ít nhất 6 ký tự.';
+if ($password === '') {
+    $errors['password'] = 'Hãy nhập password';
+} elseif (mb_strlen($password) < 6) {
+    $errors['password'] = 'Hãy nhập mật khẩu tối thiểu 6 ký tự';
 }
 if ($errors) {
     throw new ApiException(422, 'Vui lòng kiểm tra thông tin đăng nhập.', $errors);

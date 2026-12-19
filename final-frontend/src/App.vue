@@ -23,7 +23,7 @@ function setAccount(user) {
 
 function expireSession() {
   setAccount(null)
-  message.value = 'Phiên đã hết hạn. Vui lòng đăng nhập lại.'
+  message.value = 'Phiên đăng nhập đã thay đổi hoặc hết hạn. Vui lòng đăng nhập lại.'
 }
 
 function closeMenu(event) {
@@ -46,7 +46,7 @@ async function signOut() {
 
 onMounted(async () => {
   document.addEventListener('click', closeMenu)
-  window.addEventListener('session-expired', expireSession)
+  window.addEventListener('access-denied', expireSession)
   try {
     const data = await getSession()
     setAccount(data.user)
@@ -59,7 +59,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   document.removeEventListener('click', closeMenu)
-  window.removeEventListener('session-expired', expireSession)
+  window.removeEventListener('access-denied', expireSession)
 })
 </script>
 

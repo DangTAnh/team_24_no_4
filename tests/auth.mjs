@@ -16,6 +16,20 @@ assert.equal((await fetch(categories)).status, 401)
 assert.equal((await signIn({ role: 'admin' })).status, 422)
 assert.equal((await signIn({ login: 'admin001', password: 'incorrect' })).status, 401)
 
+const empty = await signIn({ login: '   ', password: '' })
+assert.equal(empty.status, 422)
+assert.deepEqual((await empty.json()).errors, {
+  login: 'Hãy nhập login id',
+  password: 'Hãy nhập password',
+})
+
+const short = await signIn({ login: 'abc', password: '12345' })
+assert.equal(short.status, 422)
+assert.deepEqual((await short.json()).errors, {
+  login: 'Hãy nhập login id tối thiểu 4 ký tự',
+  password: 'Hãy nhập mật khẩu tối thiểu 6 ký tự',
+})
+
 const password = 'Library24!'
 for (const login of ['locked@example.com', 'pending@example.com']) {
   assert.equal((await signIn({ login, password })).status, 403)
