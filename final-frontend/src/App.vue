@@ -1,10 +1,14 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import CategoryList from './components/CategoryList.vue'
 import CategoryCreateFlow from './components/CategoryCreateFlow.vue'
 import LoginForm from './components/LoginForm.vue'
 import { getSession, logout } from './api/auth'
+import { useRoute, useRouter } from 'vue-router'
 
+const route = useRoute()
+const router = useRouter()
+const isHistoryRoute = computed(() => ['history', 'history-detail'].includes(route.name))
 const account = ref(null)
 const loading = ref(true)
 const signingOut = ref(false)
@@ -15,10 +19,22 @@ const isAdmin = computed(() => account.value?.role === 'admin')
 const adminSections = ['Sách', 'Bạn đọc', 'Mượn sách', 'Sổ cái', 'Lịch sử mượn']
 const readerSections = ['Tra cứu sách', 'Sách của tôi', 'Hồ sơ']
 
+watch([() => route.fullPath, () => account.value?.role, loading], () => {
+  if (loading.value || isAdmin.value || !isHistoryRoute.value) return
+  page.value = 'home'
+  router.replace({ name: 'home' })
+}, { immediate: true })
+
 function setAccount(user) {
   account.value = user
+  if (!user || (user.role !== 'admin' && isHistoryRoute.value)) router.replace({ name: 'home' })
   page.value = 'home'
   message.value = ''
+}
+
+function goHome() {
+  page.value = 'home'
+  router.push({ name: 'home' })
 }
 
 function expireSession() {
@@ -88,12 +104,20 @@ onUnmounted(() => {
         </details>
       </header>
 
-      <nav v-if="page === 'home'" class="card sections" aria-label="Chức năng thư viện">
+      <nav v-if="page === 'home' && !isHistoryRoute" class="card sections" aria-label="Chức năng thư viện">
         <button v-if="isAdmin" class="btn btn-primary" @click="page = 'list'">Thể loại</button>
-        <button v-for="label in isAdmin ? adminSections : readerSections" :key="label" class="btn" disabled>
+        <button v-for="label in isAdmin ? adminSections : readerSections" :key="label" class="btn"
+          :disabled="!isAdmin || label !== 'Lịch sử mượn'"
+          @click="router.push({ name: 'history' })">
           {{ label }}
         </button>
       </nav>
+      <template v-else-if="isAdmin && isHistoryRoute">
+        <nav class="nav-tabs" aria-label="Lịch sử mượn">
+          <button class="tab-btn" @click="goHome">Trang chủ</button>
+        </nav>
+        <div class="no13-scope"><RouterView /></div>
+      </template>
       <template v-else-if="isAdmin">
         <nav class="nav-tabs" aria-label="Quản lý thể loại">
           <button class="tab-btn" @click="page = 'home'">Trang chủ</button>
