@@ -1,0 +1,266 @@
+<script setup>
+import { reactive, ref } from 'vue'
+import { createCategory, validateCategory } from '../api/categories'
+
+const emit = defineEmits(['created', 'back-to-list'])
+
+const step = ref('input') // 'input' | 'confirm' | 'done'
+const submitting = ref(false)
+const generalError = ref('')
+const createdItem = ref(null)
+
+const form = reactive({
+  code: '',
+  name: '',
+  sort_order: '',
+})
+
+const fieldErrors = reactive({
+  code: '',
+  name: '',
+  sort_order: '',
+})
+
+function clearErrors() {
+  generalError.value = ''
+  fieldErrors.code = ''
+  fieldErrors.name = ''
+  fieldErrors.sort_order = ''
+}
+
+function applyApiErrors(err) {
+  const errors = err?.errors || {}
+  fieldErrors.code = errors.code || ''
+  fieldErrors.name = errors.name || ''
+  fieldErrors.sort_order = errors.sort_order || ''
+
+  if (!fieldErrors.code && !fieldErrors.name && !fieldErrors.sort_order) {
+    generalError.value = err.message || 'Không thể xử lý yêu cầu.'
+  } else {
+    generalError.value = err.message || 'Vui lòng kiểm tra lại thông tin đã nhập.'
+  }
+}
+
+function buildPayload() {
+  return {
+    code: form.code.trim(),
+    name: form.name.trim(),
+    sort_order: String(form.sort_order).trim(),
+  }
+}
+
+async function goToConfirm() {
+  clearErrors()
+  submitting.value = true
+  try {
+    const validated = await validateCategory(buildPayload())
+    form.code = validated.code
+    form.name = validated.name
+    form.sort_order = String(validated.sort_order)
+    step.value = 'confirm'
+  } catch (err) {
+    applyApiErrors(err)
+  } finally {
+    submitting.value = false
+  }
+}
+
+function backToEdit() {
+  clearErrors()
+  step.value = 'input'
+}
+
+async function confirmAndSave() {
+  clearErrors()
+  submitting.value = true
+  try {
+    const saved = await createCategory(buildPayload())
+    createdItem.value = saved
+    step.value = 'done'
+    emit('created', saved)
+  } catch (err) {
+    applyApiErrors(err)
+    if (err.status === 422) {
+      step.value = 'input'
+    }
+  } finally {
+    submitting.value = false
+  }
+}
+
+function startAnother() {
+  clearErrors()
+  form.code = ''
+  form.name = ''
+  form.sort_order = ''
+  createdItem.value = null
+  step.value = 'input'
+}
+</script>
+
+<template>
+  <section class="card">
+    <div class="stepper" aria-label="Các bước đăng ký thể loại">
+      <div
+        class="step-item"
+        :class="{ active: step === 'input', done: step === 'confirm' || step === 'done' }"
+      >
+        1. Nhập thông tin
+      </div>
+      <div
+        class="step-item"
+        :class="{ active: step === 'confirm', done: step === 'done' }"
+      >
+        2. Xác nhận thông tin
+      </div>
+      <div class="step-item" :class="{ active: step === 'done', done: step === 'done' }">
+        3. Hoàn tất
+      </div>
+    </div>
+
+    <div v-if="generalError" class="alert alert-error" role="alert">
+      {{ generalError }}
+    </div>
+
+    <!-- Bước 1: Nhập thông tin -->
+    <form v-if="step === 'input'" @submit.prevent="goToConfirm" novalidate>
+      <div class="form-group">
+        <label for="cat-code">
+          Mã thể loại <span class="required">*</span>
+        </label>
+        <input
+          id="cat-code"
+          v-model="form.code"
+          type="text"
+          maxlength="10"
+          class="input"
+          :class="{ 'has-error': Boolean(fieldErrors.code) }"
+          placeholder="Ví dụ: AI01"
+        />
+        <p v-if="fieldErrors.code" class="field-error">{{ fieldErrors.code }}</p>
+        <p v-else class="field-hint">Bắt buộc, tối đa 10 ký tự, chỉ gồm chữ in hoa và số.</p>
+      </div>
+
+      <div class="form-group">
+        <label for="cat-name">
+          Tên thể loại <span class="required">*</span>
+        </label>
+        <input
+          id="cat-name"
+          v-model="form.name"
+          type="text"
+          maxlength="50"
+          class="input"
+          :class="{ 'has-error': Boolean(fieldErrors.name) }"
+          placeholder="Ví dụ: Trí tuệ nhân tạo"
+        />
+        <p v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</p>
+        <p v-else class="field-hint">Bắt buộc, tối đa 50 ký tự, không trùng với thể loại đã có.</p>
+      </div>
+
+      <div class="form-group">
+        <label for="cat-order">
+          Thứ tự hiển thị <span class="required">*</span>
+        </label>
+        <input
+          id="cat-order"
+          v-model="form.sort_order"
+          type="number"
+          min="0"
+          max="999"
+          step="1"
+          class="input"
+          :class="{ 'has-error': Boolean(fieldErrors.sort_order) }"
+          placeholder="Ví dụ: 10"
+        />
+        <p v-if="fieldErrors.sort_order" class="field-error">{{ fieldErrors.sort_order }}</p>
+        <p v-else class="field-hint">Số nguyên từ 0 đến 999. Số nhỏ hiển thị trước trong danh sách chọn.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" @click="emit('back-to-list')">
+          Về danh sách
+        </button>
+        <button type="submit" class="btn btn-primary" :disabled="submitting">
+          {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Bước 2: Xác nhận thông tin -->
+    <div v-else-if="step === 'confirm'">
+      <p style="margin-top: 0; color: #475569">
+        Vui lòng kiểm tra lại thông tin thể loại trước khi đăng ký:
+      </p>
+
+      <div class="confirm-box">
+        <div class="confirm-row">
+          <span>Mã thể loại</span>
+          <strong class="code-pill">{{ form.code }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Tên thể loại</span>
+          <strong>{{ form.name }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Thứ tự hiển thị</span>
+          <strong>{{ form.sort_order }}</strong>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="submitting"
+          @click="backToEdit"
+        >
+          Sửa lại
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="submitting"
+          @click="confirmAndSave"
+        >
+          {{ submitting ? 'Đang đăng ký...' : 'Đăng ký' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Bước 3: Hoàn tất -->
+    <div v-else>
+      <div class="alert alert-success">
+        Bạn đã đăng ký thành công thể loại <strong>{{ createdItem?.name }}</strong> ({{ createdItem?.code }}).
+      </div>
+
+      <div v-if="createdItem" class="confirm-box">
+        <div class="confirm-row">
+          <span>ID</span>
+          <strong>#{{ createdItem.id }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Mã thể loại</span>
+          <strong class="code-pill">{{ createdItem.code }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Tên thể loại</span>
+          <strong>{{ createdItem.name }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Thứ tự hiển thị</span>
+          <strong>{{ createdItem.sort_order }}</strong>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" @click="startAnother">
+          Đăng ký thể loại khác
+        </button>
+        <button type="button" class="btn btn-primary" @click="emit('back-to-list')">
+          Trở về danh sách
+        </button>
+      </div>
+    </div>
+  </section>
+</template>
