@@ -9,7 +9,10 @@ SET @demo_hash = '$2y$10$fwyIuepW08dBWXHdklbzRe806JNYDFipufswsQshdHy9T78viRWee';
 
 START TRANSACTION;
 
-INSERT INTO admins (id, login_id, password) VALUES (14001, 'admin_no11', @demo_hash)
+-- Hai thủ thư để thử lập phiếu đồng thời bằng hai phiên độc lập.
+INSERT INTO admins (id, login_id, password) VALUES
+    (14001, 'admin_no11', @demo_hash),
+    (14002, 'admin_no11_b', @demo_hash)
 ON DUPLICATE KEY UPDATE actived_flag = 1;
 
 -- type 1: Giáo viên, 2: Sinh viên. status 0: chờ kích hoạt, 1: hoạt động, 2: bị khóa.
