@@ -9,6 +9,7 @@ import { useRoute, useRouter } from 'vue-router'
 const route = useRoute()
 const router = useRouter()
 const isHistoryRoute = computed(() => ['history', 'history-detail'].includes(route.name))
+const isAdminRoute = computed(() => isHistoryRoute.value || route.name === 'loan-create')
 const account = ref(null)
 const loading = ref(true)
 const signingOut = ref(false)
@@ -18,16 +19,17 @@ const menu = ref(null)
 const isAdmin = computed(() => account.value?.role === 'admin')
 const adminSections = ['Sách', 'Bạn đọc', 'Mượn sách', 'Sổ cái', 'Lịch sử mượn']
 const readerSections = ['Tra cứu sách', 'Sách của tôi', 'Hồ sơ']
+const adminRoutes = { 'Mượn sách': 'loan-create', 'Lịch sử mượn': 'history' }
 
 watch([() => route.fullPath, () => account.value?.role, loading], () => {
-  if (loading.value || isAdmin.value || !isHistoryRoute.value) return
+  if (loading.value || isAdmin.value || !isAdminRoute.value) return
   page.value = 'home'
   router.replace({ name: 'home' })
 }, { immediate: true })
 
 function setAccount(user) {
   account.value = user
-  if (!user || (user.role !== 'admin' && isHistoryRoute.value)) router.replace({ name: 'home' })
+  if (!user || (user.role !== 'admin' && isAdminRoute.value)) router.replace({ name: 'home' })
   page.value = 'home'
   message.value = ''
 }
@@ -104,11 +106,11 @@ onUnmounted(() => {
         </details>
       </header>
 
-      <nav v-if="page === 'home' && !isHistoryRoute" class="card sections" aria-label="Chức năng thư viện">
+      <nav v-if="page === 'home' && !isAdminRoute" class="card sections" aria-label="Chức năng thư viện">
         <button v-if="isAdmin" class="btn btn-primary" @click="page = 'list'">Thể loại</button>
         <button v-for="label in isAdmin ? adminSections : readerSections" :key="label" class="btn"
-          :disabled="!isAdmin || label !== 'Lịch sử mượn'"
-          @click="router.push({ name: 'history' })">
+          :disabled="!isAdmin || !adminRoutes[label]"
+          @click="router.push({ name: adminRoutes[label] })">
           {{ label }}
         </button>
       </nav>
@@ -117,6 +119,12 @@ onUnmounted(() => {
           <button class="tab-btn" @click="goHome">Trang chủ</button>
         </nav>
         <div class="no13-scope"><RouterView /></div>
+      </template>
+      <template v-else-if="isAdmin && isAdminRoute">
+        <nav class="nav-tabs" aria-label="Mượn sách">
+          <button class="tab-btn" @click="goHome">Trang chủ</button>
+        </nav>
+        <RouterView />
       </template>
       <template v-else-if="isAdmin">
         <nav class="nav-tabs" aria-label="Quản lý thể loại">
