@@ -718,20 +718,27 @@ try {
     assert.equal(await screen(item).count(), 0)
   })
 
-  await test('Bạn đọc không vào được No11 bằng URL', async context => {
+  await test('Bạn đọc mở URL No11 thì về màn hình đăng nhập', async context => {
+    const notice = 'Bạn không có quyền truy cập chức năng này. Vui lòng đăng nhập bằng tài khoản thủ thư.'
     const item = await open(context)
     await login(item, 'n11.01@example.com')
+    // Đổi hash khi đang ở trang chủ bạn đọc.
     await item.evaluate(() => { location.hash = '/muon-sach' })
-    await menu(item, 'Sách của tôi').waitFor()
-    await item.waitForFunction(() => !location.hash.includes('muon-sach'))
+    await onLogin(item)
+    await see(item, notice)
+    // Phiên bạn đọc không bị hủy: tải lại thì về trang chủ bạn đọc.
     await item.reload()
-    await item.goto('/#/muon-sach')
     await menu(item, 'Sách của tôi').waitFor()
-    await settle(item)
-    assert.ok(!item.url().includes('muon-sach'))
-    assert.equal(await screen(item).count(), 0)
     assert.equal(await menu(item, 'Mượn sách').count(), 0)
-    assert.equal(item.calls.length, 0)
+    // Mở thẳng URL trong tab mới khi phiên bạn đọc còn hiệu lực.
+    const second = await open(context, '#/muon-sach')
+    await onLogin(second)
+    await see(second, notice)
+    assert.equal(item.calls.length + second.calls.length, 0)
+    // Đăng nhập thủ thư ngay tại màn hình đó thì dùng được.
+    await login(second, 'admin_no11')
+    await menu(second, 'Mượn sách').click()
+    await screen(second).waitFor()
   })
 
   await test('Thủ thư mở thẳng URL và tải lại trang', async context => {

@@ -23,6 +23,11 @@ const adminRoutes = { 'Mượn sách': 'loan-create', 'Lịch sử mượn': 'hi
 
 watch([() => route.fullPath, () => account.value?.role, loading], () => {
   if (loading.value || isAdmin.value || !isAdminRoute.value) return
+  // Đặc tả No11: bạn đọc mở màn hình của thủ thư thì về màn hình ĐĂNG NHẬP (không hủy phiên).
+  if (account.value && route.name === 'loan-create') {
+    account.value = null
+    message.value = 'Bạn không có quyền truy cập chức năng này. Vui lòng đăng nhập bằng tài khoản thủ thư.'
+  }
   page.value = 'home'
   router.replace({ name: 'home' })
 }, { immediate: true })
