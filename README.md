@@ -94,3 +94,108 @@ API GET `/api/loans/history.php` dùng các tham số `mode`, `book`, `reader`, 
 Khi API và Vite đang chạy trên database thử có seed chung, cung cấp `TEST_ADMIN_LOGIN`, `TEST_READER_LOGIN`, `TEST_PASSWORD` qua biến môi trường rồi chạy `node final-frontend/tests/history.spec.mjs`. Không ghi thông tin đăng nhập vào script hoặc commit file môi trường.
 
 Script dùng Playwright chung. Mặc định dùng Chromium đã cài theo hướng dẫn phía trên; có thể đặt `PLAYWRIGHT_CHROMIUM_EXECUTABLE` để chọn trình duyệt đã cài. `TEST_BASE_URL` tùy chỉnh địa chỉ Vite; `TEST_OUTPUT_DIR` tùy chọn thư mục ngoài repository để lưu kết quả. Các kịch bản kiểm tra ngày sai/đổi chế độ, giữ draft, Back/Forward/hash, khôi phục phiên và 401/403 khi đổi vai trò giữa hai tab.
+
+## No11 — Lập phiếu mượn
+
+Thủ thư đăng nhập, bấm **Mượn sách** (route `#/muon-sach`) và đi qua ba bước **Nhập thông tin → Xác nhận → Hoàn tất**. Ngày mượn do server quyết định; hạn mức và số ngày mượn đọc từ bảng `loan_rules`. Nút **Về Sổ cái** tạm khóa vì No12 chưa được triển khai.
+
+### Database thử No11
+
+No11 không thêm bảng mới. Tạo một database riêng, tên kết thúc bằng `_test`. Từ thư mục gốc của repo:
+
+```sh
+mysql -u root -p -e "CREATE DATABASE library_no11_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+mysql -u root -p --default-character-set=utf8mb4 library_no11_test
+```
+
+```sql
+SOURCE database/auth.sql
+SOURCE database/catalog.sql
+SOURCE database/seed_auth.sql
+SOURCE database/seed_catalog.sql
+SOURCE database/loans.sql
+SOURCE database/seed_loans.sql
+SOURCE database/tests/no11/fixtures.sql
+```
+
+Cần đủ cả bảy file: kiểm thử trình duyệt dùng sách của seed T2 để có hơn 20 kết quả tìm kiếm.
+
+Ngày trong `fixtures.sql` tính theo ngày nạp. Trước buổi demo vào ngày khác, chạy hai lệnh sau **chỉ trên database thử** (lệnh đầu xóa phiếu của các bạn đọc thử 14001–14010):
+
+```sql
+DELETE FROM book_transactions WHERE user_id BETWEEN 14001 AND 14010;
+SOURCE database/tests/no11/fixtures.sql
+```
+
+### Chạy ứng dụng
+
+Terminal thứ nhất (PowerShell; thêm `$env:DB_PASS` nếu MySQL có mật khẩu):
+
+```powershell
+$env:DB_NAME='library_no11_test'; php -S 127.0.0.1:8000 -t final-api
+```
+
+Terminal thứ hai:
+
+```powershell
+npm ci --prefix final-frontend
+npm run dev --prefix final-frontend
+```
+
+Mở http://localhost:5173. API chỉ nhận request từ cổng 5173 hoặc 4173.
+
+### Demo
+
+Đăng nhập `admin_no11`, mật khẩu demo `Library24!`.
+
+| Tình huống | Bạn đọc | Sách | Kết quả mong đợi |
+| --- | --- | --- | --- |
+| Sinh viên mượn được | `N11SV01` | Sách thử còn nhiều cuốn | Hạn trả mặc định sau 14 ngày |
+| Giáo viên mượn được | `N11GV02` | Sách thử còn nhiều cuốn | Hạn trả mặc định sau 30 ngày |
+| Có sách quá hạn | `N11SV05` | Sách bất kỳ | Bị từ chối |
+| Đủ hạn mức | `N11SV07` hoặc `N11GV09` | Sách thử đã trả đủ | Bị từ chối |
+| Trùng đầu sách | `N11SV10` | Sách thử còn nhiều cuốn | Bị từ chối |
+| Cuốn cuối | `N11SV01`, rồi `N11GV02` | Sách thử còn đúng một cuốn | Người sau không còn chọn được sách này |
+
+Tài khoản bị khóa, chờ kích hoạt và sách đã hết không xuất hiện trong danh sách chọn. Các bạn đọc trong seed T2 đang có phiếu quá hạn (seed dùng ngày cố định), nên dùng bạn đọc thử ở bảng trên để demo mượn thành công.
+
+### API
+
+`/api/loans/create.php`, chỉ cho thủ thư (khách 401, bạn đọc 403):
+
+| Request | Dùng để |
+| --- | --- |
+| `GET ?action=readers&q=` | Tìm bạn đọc đang hoạt động theo mã, tên, email; tối đa 20 kết quả |
+| `GET ?action=books&q=` | Tìm sách còn trong kho theo tên, ISBN, tác giả; tối đa 20 kết quả |
+| `POST ?validate_only=1` | Kiểm tra ở bước xác nhận, không ghi dữ liệu |
+| `POST` | Khóa bạn đọc và sách, kiểm tra lại rồi ghi phiếu trong một giao dịch |
+
+Thân request của POST là JSON gồm `user_id`, `book_id`, `return_plan_date`, `description`. Lỗi nghiệp vụ trả 422, dữ liệu đang bị khóa trả 409.
+
+### Kiểm thử
+
+Các lệnh dùng database thử No11 ở trên. Nếu `php` không nằm trong PATH, đặt `$env:PHP_BIN` là đường dẫn tới `php.exe`.
+
+```powershell
+$env:DB_NAME='library_no11_test'
+php tests/loan_rule.php
+node tests/loan_api.mjs
+node tests/loan_concurrency.mjs
+```
+
+`loan_api.mjs` và `loan_concurrency.mjs` tự chạy PHP ở cổng 8010–8012. Đặt `$env:ROUNDS='30'` để tăng số vòng mượn đồng thời.
+
+Kiểm thử trình duyệt cần PHP (cổng 8000, cùng `DB_NAME`) và Vite đang chạy, Chromium cài như hướng dẫn ở phần T2:
+
+```powershell
+$env:DB_NAME='library_no11_test'
+node final-frontend/tests/loan.spec.mjs
+```
+
+`TEST_ONLY` lọc theo tên kịch bản; `TEST_OUTPUT_DIR` lưu ảnh ba bước và kết quả ra thư mục ngoài repository.
+
+Kiểm thử T2 và No13 (`account.php`, `auth.mjs`, `auth.spec.mjs`, `history.spec.mjs`) phải chạy trên database khác, chỉ nạp sáu file đầu, **không** nạp `fixtures.sql` vì dữ liệu thử No11 làm sai số liệu mong đợi của No13.
+
+### Phạm vi đã kiểm chứng
+
+Đã chạy trên PHP 8.0.30, Node.js 24.21.0 và MariaDB 10.4.32. **Chưa chạy** trên PHP 8.6, Node.js 26 và MySQL; chưa tích hợp với màn hình quản lý bạn đọc (A) và sách (B).
