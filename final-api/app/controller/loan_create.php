@@ -88,12 +88,15 @@ class LoanCreateController
         return $values;
     }
 
-    /** GET ?action=readers|books&q=... */
+    /** GET ?action=readers|books&q=... hoặc ?action=reader&id=... */
     public function search(array $query): array
     {
         $action = $query['action'] ?? null;
+        if ($action === 'reader') {
+            return $this->reader($query['id'] ?? null);
+        }
         if (!in_array($action, ['readers', 'books'], true)) {
-            throw new ApiException(422, 'Yêu cầu không hợp lệ.', ['action' => 'Dùng readers hoặc books.']);
+            throw new ApiException(422, 'Yêu cầu không hợp lệ.', ['action' => 'Dùng readers, reader hoặc books.']);
         }
         try {
             $keyword = search_keyword($query);
@@ -113,6 +116,28 @@ class LoanCreateController
             $found['rows']
         );
         return ['borrowed_date' => $today, 'items' => $items, 'total' => $found['total']];
+    }
+
+    /** Đọc lại đúng một bạn đọc theo ID, với số liệu mượn tại thời điểm này. */
+    private function reader(mixed $id): array
+    {
+        try {
+            $id = positive_integer($id, 'id');
+        } catch (ApiException $exception) {
+            throw new ApiException(422, 'Yêu cầu không hợp lệ.', ['id' => 'ID bạn đọc không hợp lệ.']);
+        }
+
+        $row = loan_reader($this->db, $id);
+        if ($row === null) {
+            throw new ApiException(404, 'Không tìm thấy bạn đọc.');
+        }
+        if ($row['status'] !== 1) {
+            $message = 'Tài khoản bạn đọc không hoạt động.';
+            throw new ApiException(422, $message, ['user_id' => $message]);
+        }
+
+        $today = loan_today();
+        return ['borrowed_date' => $today, 'reader' => self::readerData(loan_reader_summary($this->db, $row, $today))];
     }
 
     /** Bước xác nhận: chỉ đọc, không mở giao dịch, không khóa. */

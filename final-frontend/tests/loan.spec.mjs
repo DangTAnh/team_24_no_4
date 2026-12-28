@@ -1,5 +1,5 @@
 // Kiểm thử trình duyệt màn hình Mượn sách (No11): Vue thật → PHP thật → database thử.
-// Chuẩn bị: database thử đã nạp auth.sql, catalog.sql, loans.sql; PHP (cổng 8000) và Vite (5173)
+// Chuẩn bị: database thử đã nạp đủ bảy file SQL ghi trong README; PHP (cổng 8000) và Vite (5173)
 // đang chạy, API dùng đúng database đó. Đặt DB_NAME (kết thúc bằng _test) và PHP_BIN nếu cần.
 // TEST_OUTPUT_DIR (tùy chọn, ngoài repo): nơi lưu ảnh ba bước và ảnh khi test hỏng.
 import assert from 'node:assert/strict'
@@ -108,6 +108,23 @@ async function addLoan(userId, bookId) {
   await db.query(
     'INSERT INTO book_transactions (book_id, user_id, borrowed_date, return_plan_date, lend_admin_id)'
     + ' VALUES (?, ?, ?, ?, 14001)', [bookId, userId, today, addDays(today, 7)])
+}
+/** Thêm bạn đọc sinh viên tạm [id, mã, tên], chạy xong thì xóa (kể cả phiếu của họ). */
+async function withReaders(rows, run) {
+  const remove = async () => {
+    await db.query('DELETE FROM book_transactions WHERE user_id BETWEEN 14101 AND 14199')
+    await db.query('DELETE FROM users WHERE id BETWEEN 14101 AND 14199')
+  }
+  await remove()
+  for (const [id, code, name] of rows) {
+    await db.query('INSERT INTO users (id, type, user_code, name, email, password, status) VALUES (?, 2, ?, ?, ?, ?, 1)',
+      [id, code, name, `tmp${id}@example.com`, 'x'])
+  }
+  try {
+    await run()
+  } finally {
+    await remove()
+  }
 }
 async function value(item, selector) {
   return item.locator(selector).inputValue()
@@ -334,6 +351,86 @@ try {
     await item.locator('#reader-error').waitFor()
     assert.equal(await text(item, '#reader-error'), 'Bạn đọc đã mượn đủ 5 cuốn.')
     assert.deepEqual(await added(before), [])
+  })
+
+  await test('Mượn tiếp khi hơn 20 bạn đọc trùng mã và tên: vẫn đúng người, số liệu mới', async context => {
+    const item = await openLoan(context)
+    await fillLoan(item, 14001, 14001)
+    await toConfirm(item)
+    await save(item)
+    await withReaders(Array.from({ length: 25 }, (_, index) => {
+      const suffix = String(index + 1).padStart(2, '0')
+      return [14101 + index, `N11SV01-${suffix}`, `AAA SV đủ điều kiện ${suffix}`]
+    }), async () => {
+      // Điều kiện gây lỗi cũ: tìm theo mã hay theo tên đều không còn thấy bạn đọc này.
+      for (const keyword of ['N11SV01', 'SV đủ điều kiện']) {
+        const response = await item.request.get('/api/loans/create.php?action=readers&q=' + encodeURIComponent(keyword))
+        const { data } = await response.json()
+        assert.equal(data.items.length, 20)
+        assert.ok(data.total > 20)
+        assert.ok(!data.items.some(row => row.id === 14001))
+      }
+      await press(item, 'Mượn tiếp cho bạn đọc này')
+      await see(item, 'Sinh viên · đang mượn 1 / 5 cuốn · không có sách quá hạn')
+      await settle(item)
+      assert.equal(await value(item, '#reader'), '14001')
+      assert.equal(await text(item, '#reader option:checked'), 'N11SV01 – SV đủ điều kiện (Sinh viên)')
+      assert.equal(await value(item, '#due-date'), addDays(today, 14))
+      assert.equal(calls(item, 'reader').length, 1)
+      assert.equal(await item.locator('.loan-create [role=alert]').count(), 0)
+
+      await chooseBook(item, 14004)
+      await toConfirm(item)
+      const before = await loans()
+      await save(item)
+      assert.deepEqual((await added(before)).map(row => [row.user_id, row.book_id]), [[14001, 14004]])
+    })
+  })
+
+  await test('Mượn tiếp: bạn đọc bị khóa sau khi lập phiếu thì bỏ chọn và nói lý do', async context => {
+    const item = await openLoan(context)
+    await fillLoan(item)
+    await toConfirm(item)
+    await save(item)
+    await db.query('UPDATE users SET status = 2 WHERE id = 14001')
+    await press(item, 'Mượn tiếp cho bạn đọc này')
+    await see(item, 'Tài khoản bạn đọc không hoạt động. Hãy chọn lại.')
+    await settle(item)
+    assert.equal(await value(item, '#reader'), '')
+    assert.equal(await value(item, '#due-date'), '')
+    assert.equal(await item.locator('#reader option[value="14001"], #reader-info').count(), 0)
+  })
+
+  await test('Mượn tiếp: không đọc lại được bạn đọc thì không dùng số liệu cũ', async context => {
+    const item = await openLoan(context)
+    await fillLoan(item)
+    await toConfirm(item)
+    await save(item)
+    await intercept(item, (route, kind) => kind === 'reader' ? route.abort() : route.continue())
+    await press(item, 'Mượn tiếp cho bạn đọc này')
+    await see(item, 'Không tải lại được thông tin bạn đọc. Hãy chọn lại.')
+    await settle(item)
+    assert.equal(await value(item, '#reader'), '')
+    assert.equal(await item.locator('#reader-info').count(), 0)
+  })
+
+  await test('Bạn đọc bị xóa trước khi lưu: từ chối, bỏ bạn đọc, giữ sách', async context => {
+    await withReaders([[14199, 'N11XOA', 'Bạn đọc sẽ bị xóa']], async () => {
+      const item = await openLoan(context)
+      await choose(item, 'reader', 'N11XOA', 14199)
+      await chooseBook(item, 14001)
+      await toConfirm(item)
+      await db.query('DELETE FROM users WHERE id = 14199')
+      const before = await loans()
+      await press(item, 'Lưu phiếu mượn')
+      await item.locator('#reader-error').waitFor()
+      await settle(item)
+      assert.equal(await text(item, '#reader-error'), 'Tài khoản bạn đọc không hoạt động.')
+      assert.equal(await value(item, '#reader'), '')
+      assert.equal(await value(item, '#book'), '14001')
+      assert.equal(calls(item, 'reader').length, 1)
+      assert.deepEqual(await added(before), [])
+    })
   })
 
   await test('Bấm lưu liên tục chỉ gửi một yêu cầu và tạo một phiếu', async context => {

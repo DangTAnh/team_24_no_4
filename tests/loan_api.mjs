@@ -56,23 +56,27 @@ async function saved(body, cookie = admin) {
   return { row: rows[0], data: response.body.data }
 }
 
+const byId = (id, cookie = admin) =>
+  server.call(`${url}?action=reader${id === undefined ? '' : `&id=${encodeURIComponent(id)}`}`, { cookie })
+
 // ---------- Phân quyền ----------
 
-test('khách bị từ chối 401 ở cả bốn thao tác, không ghi gì', async () => {
+test('khách bị từ chối 401 ở cả năm thao tác, không ghi gì', async () => {
   const before = await snapshot(db)
   for (const response of [await search('readers', '', null), await search('books', '', null),
-    await confirm(loan(), null), await save(loan(), null)]) {
+    await byId(14001, null), await confirm(loan(), null), await save(loan(), null)]) {
     assert.equal(response.status, 401)
     assert.equal(response.body.data, null)
   }
   assert.deepEqual(await snapshot(db), before)
 })
 
-test('bạn đọc bị từ chối 403 ở cả bốn thao tác, không ghi gì', async () => {
+test('bạn đọc bị từ chối 403 ở cả năm thao tác, không ghi gì', async () => {
   const before = await snapshot(db)
   for (const response of [await search('readers', '', reader), await search('books', '', reader),
-    await confirm(loan(), reader), await save(loan(), reader)]) {
+    await byId(14001, reader), await byId(14006, reader), await confirm(loan(), reader), await save(loan(), reader)]) {
     assert.equal(response.status, 403)
+    assert.equal(response.body.data, null)
   }
   assert.deepEqual(await snapshot(db), before)
 })
@@ -101,6 +105,50 @@ test('ID thủ thư, ngày mượn và số liệu do client gửi bị bỏ qua
 test('ID thủ thư lấy theo phiên đăng nhập', async () => {
   const { row } = await saved(loan(), await server.signIn('admin_no11_b'))
   assert.equal(row.lend_admin_id, 14002)
+})
+
+// ---------- Đọc lại bạn đọc theo ID ----------
+
+test('đọc theo ID: đúng người, chỉ trường cần thiết, số đang mượn cập nhật', async () => {
+  const response = await byId(14006)
+  assert.equal(response.status, 200, response.text)
+  assert.equal(response.body.data.borrowed_date, today)
+  assert.deepEqual(response.body.data.reader, {
+    id: 14006, user_code: 'N11SV06', name: 'SV dưới hạn mức', type: 2, type_label: 'Sinh viên',
+    open_count: 4, overdue_count: 0, max_books: 5, loan_days: 14, default_due_date: addDays(today, 14),
+  })
+  await saved(loan(14006, 14001))
+  assert.equal((await byId(14006)).body.data.reader.open_count, 5)
+})
+
+test('đọc theo ID: bạn đọc quá hạn hoặc đủ hạn mức vẫn có số liệu để cảnh báo', async () => {
+  assert.equal((await byId(14005)).body.data.reader.overdue_count, 2)
+  const full = (await byId(14009)).body.data.reader
+  assert.deepEqual([full.open_count, full.max_books, full.loan_days], [10, 10, 30])
+})
+
+test('đọc theo ID: bị khóa, chờ kích hoạt, không tồn tại', async () => {
+  await db.query('UPDATE users SET status = 2 WHERE id = 14001')
+  for (const id of [14001, 14003, 14004]) {
+    const response = await byId(id)
+    assert.equal(response.status, 422, response.text)
+    assert.equal(response.body.data, null)
+    assert.deepEqual(response.body.errors, { user_id: 'Tài khoản bạn đọc không hoạt động.' })
+  }
+  const missing = await byId(99999999)
+  assert.equal(missing.status, 404, missing.text)
+  assert.equal(missing.body.data, null)
+})
+
+test('đọc theo ID: ID không hợp lệ', async () => {
+  const values = [undefined, '', '0', '-1', 'abc', '1.5', '14001abc', '014001', '1 OR 1=1', '99999999999999999999']
+  for (const id of values) {
+    const response = await byId(id)
+    assert.equal(response.status, 422, `${id} → ${response.text}`)
+    assert.deepEqual(response.body.errors, { id: 'ID bạn đọc không hợp lệ.' })
+  }
+  const array = await server.call(url + '?action=reader&id[]=14001', { cookie: admin })
+  assert.equal(array.status, 422, array.text)
 })
 
 // ---------- Tìm kiếm ----------

@@ -1,7 +1,7 @@
 <script setup>
 // No11 – Lập phiếu mượn: nhập thông tin, xác nhận, hoàn tất.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { confirmLoan, createLoan, searchLoanOptions } from '../services/loans'
+import { confirmLoan, createLoan, getLoanReader, searchLoanOptions } from '../services/loans'
 
 const DEBOUNCE_MS = 300
 const NOTE_MAX = 500
@@ -145,7 +145,7 @@ function validate() {
   return found
 }
 
-/** Đọc lại một bạn đọc hoặc đầu sách; null nghĩa là không còn được chọn. */
+/** Đọc lại một đầu sách qua tìm kiếm; null nghĩa là không còn được chọn. */
 async function findAgain(action, item, keywords) {
   for (const keyword of keywords.filter(Boolean)) {
     const data = await searchLoanOptions(action, keyword.slice(0, 100))
@@ -156,7 +156,13 @@ async function findAgain(action, item, keywords) {
   return null
 }
 
-const findReader = item => findAgain('readers', item, [item.user_code, item.name])
+// Bạn đọc được đọc lại theo ID vì tìm theo mã, tên chỉ trả tối đa 20 kết quả.
+const isGone = failure => [404, 422].includes(failure.status)
+async function findReader(item) {
+  const data = await getLoanReader(item.id)
+  borrowedDate.value = data.borrowed_date
+  return data.reader
+}
 const findBook = item => findAgain('books', item, [item.isbn, item.name])
 
 /** Sau khi bị từ chối: tải lại số liệu, giữ những lựa chọn còn hợp lệ. */
@@ -164,7 +170,10 @@ async function refresh() {
   refreshing.value = true
   try {
     const [freshReader, freshBook] = await Promise.all([
-      reader.value && findReader(reader.value),
+      reader.value && findReader(reader.value).catch(failure => {
+        if (isGone(failure)) return null
+        throw failure
+      }),
       book.value && findBook(book.value),
     ])
     if (!alive) return
@@ -260,15 +269,17 @@ async function lendAgain() {
   books.state.keyword = ''
   refreshing.value = true
   let fresh = null
+  let reason = 'Không tải lại được thông tin bạn đọc.'
   try {
     fresh = await findReader(previous)
-  } catch {
-    // Xử lý chung bên dưới: không dùng số liệu cũ.
+  } catch (failure) {
+    // Không dùng số liệu cũ; nói rõ lý do khi server cho biết.
+    if (isGone(failure)) reason = failure.message
   }
   if (!alive) return
   reader.value = fresh
   dueDate.value = fresh?.default_due_date ?? ''
-  if (!fresh) message.value = 'Không tải lại được thông tin bạn đọc. Hãy chọn lại.'
+  if (!fresh) message.value = `${reason} Hãy chọn lại.`
   refreshing.value = false
   readers.load(true)
   books.load(true)

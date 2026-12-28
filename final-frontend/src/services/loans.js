@@ -11,6 +11,13 @@ export async function searchLoanOptions(action, q, signal) {
   return data
 }
 
+/** Đọc lại đúng một bạn đọc theo ID; 404 khi không còn, 422 khi tài khoản không hoạt động. */
+export async function getLoanReader(id) {
+  const data = await request(`${url}?${new URLSearchParams({ action: 'reader', id })}`, { method: 'GET' })
+  if (data?.reader?.id !== id) throw new Error('Dữ liệu bạn đọc không đúng định dạng.')
+  return data
+}
+
 // Chỉ gửi bốn trường API nhận; ngày mượn, thủ thư, hạn mức và tồn kho do server quyết định.
 const body = ({ user_id, book_id, return_plan_date, description }) =>
   JSON.stringify({ user_id, book_id, return_plan_date, description })
