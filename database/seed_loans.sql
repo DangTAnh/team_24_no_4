@@ -2,6 +2,8 @@
 -- Chạy auth.sql, catalog.sql, seed_auth.sql, seed_catalog.sql, loans.sql trước.
 -- ISBN 9786043236501/9786043157202/9786047342107 tương ứng books.id 1/2/3.
 -- Dùng users.id 13001–13003 và admins.id 1 có sẵn; không tạo/sửa bảng A/B.
+-- Ngày tính theo giờ Việt Nam, giống server ứng dụng, kể cả khi database chạy giờ UTC.
+SET time_zone = '+07:00';
 SET @demo_day = CURRENT_DATE;
 SET @window_start = DATE_SUB(@demo_day, INTERVAL 12 MONTH);
 SET @old_day = DATE_SUB(@demo_day, INTERVAL 13 MONTH);
