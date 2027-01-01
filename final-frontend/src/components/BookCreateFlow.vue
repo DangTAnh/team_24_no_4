@@ -1,0 +1,576 @@
+<script setup>
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { fetchAllCategories } from '../api/categories'
+import { createBook, uploadBookCover, validateBook } from '../api/books'
+
+const COVER_MAX_BYTES = 2 * 1024 * 1024
+const COVER_ERROR_MSG = 'Ảnh bìa phải là jpg, jpeg, png và không quá 2MB.'
+const ALLOWED_COVER_EXT = ['jpg', 'jpeg', 'png']
+
+const router = useRouter()
+
+const step = ref('input') // 'input' | 'confirm' | 'done'
+const categories = ref([])
+const loadingCategories = ref(true)
+const submitting = ref(false)
+const generalError = ref('')
+
+const confirmedData = ref(null)
+const createdBook = ref(null)
+
+const coverInputRef = ref(null)
+const coverFile = ref(null)
+const coverPreviewUrl = ref('')
+const uploadedCoverFilename = ref('')
+
+const form = reactive({
+  category_id: '',
+  isbn: '',
+  name: '',
+  author: '',
+  publisher: '',
+  publish_year: '',
+  shelf: '',
+  quantity: '1',
+  description: '',
+})
+
+const fieldErrors = reactive({
+  category_id: '',
+  isbn: '',
+  name: '',
+  author: '',
+  publisher: '',
+  publish_year: '',
+  shelf: '',
+  quantity: '',
+  cover: '',
+  description: '',
+})
+
+function clearErrors() {
+  generalError.value = ''
+  for (const key of Object.keys(fieldErrors)) {
+    fieldErrors[key] = ''
+  }
+}
+
+function applyApiErrors(err) {
+  const errors = err?.errors || {}
+  let hasFieldError = false
+  for (const key of Object.keys(fieldErrors)) {
+    fieldErrors[key] = errors[key] || ''
+    if (fieldErrors[key]) {
+      hasFieldError = true
+    }
+  }
+  generalError.value =
+    err.message ||
+    (hasFieldError ? 'Vui lòng kiểm tra lại thông tin đã nhập.' : 'Không thể xử lý yêu cầu.')
+}
+
+function revokePreviewUrl() {
+  if (coverPreviewUrl.value) {
+    URL.revokeObjectURL(coverPreviewUrl.value)
+    coverPreviewUrl.value = ''
+  }
+}
+
+function clearCoverSelection() {
+  revokePreviewUrl()
+  coverFile.value = null
+  uploadedCoverFilename.value = ''
+  fieldErrors.cover = ''
+  if (coverInputRef.value) {
+    coverInputRef.value.value = ''
+  }
+}
+
+function handleCoverChange(event) {
+  fieldErrors.cover = ''
+  uploadedCoverFilename.value = ''
+  const file = event.target.files?.[0] || null
+  if (!file) {
+    revokePreviewUrl()
+    coverFile.value = null
+    return
+  }
+
+  const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : ''
+  if (!ALLOWED_COVER_EXT.includes(ext) || file.size <= 0 || file.size > COVER_MAX_BYTES) {
+    revokePreviewUrl()
+    coverFile.value = null
+    fieldErrors.cover = COVER_ERROR_MSG
+    return
+  }
+
+  revokePreviewUrl()
+  coverFile.value = file
+  coverPreviewUrl.value = URL.createObjectURL(file)
+}
+
+function buildPayload(coverFilename = null) {
+  return {
+    category_id: form.category_id === '' ? '' : String(form.category_id).trim(),
+    isbn: form.isbn.trim(),
+    name: form.name.trim(),
+    author: form.author.trim(),
+    publisher: form.publisher.trim(),
+    publish_year: String(form.publish_year).trim(),
+    shelf: form.shelf.trim(),
+    quantity: String(form.quantity).trim(),
+    cover: coverFilename,
+    description: form.description.trim(),
+  }
+}
+
+async function loadCategories() {
+  loadingCategories.value = true
+  try {
+    const data = await fetchAllCategories()
+    categories.value = data.items || []
+  } catch (err) {
+    generalError.value = err.message || 'Không thể tải danh sách thể loại.'
+  } finally {
+    loadingCategories.value = false
+  }
+}
+
+async function goToConfirm() {
+  const existingCoverErr = fieldErrors.cover
+  clearErrors()
+  if (existingCoverErr) {
+    fieldErrors.cover = existingCoverErr
+    generalError.value = 'Vui lòng kiểm tra lại thông tin đã nhập.'
+    return
+  }
+
+  submitting.value = true
+  try {
+    const validated = await validateBook(buildPayload(null))
+    confirmedData.value = validated
+    form.category_id = String(validated.category_id)
+    form.isbn = validated.isbn ?? ''
+    form.name = validated.name
+    form.author = validated.author
+    form.publisher = validated.publisher ?? ''
+    form.publish_year = validated.publish_year != null ? String(validated.publish_year) : ''
+    form.shelf = validated.shelf ?? ''
+    form.quantity = String(validated.quantity)
+    form.description = validated.description ?? ''
+    step.value = 'confirm'
+  } catch (err) {
+    applyApiErrors(err)
+  } finally {
+    submitting.value = false
+  }
+}
+
+function backToEdit() {
+  clearErrors()
+  step.value = 'input'
+}
+
+async function confirmAndSave() {
+  clearErrors()
+  submitting.value = true
+  try {
+    let coverFilename = uploadedCoverFilename.value || null
+    if (coverFile.value && !coverFilename) {
+      const uploaded = await uploadBookCover(coverFile.value)
+      coverFilename = uploaded.filename
+      uploadedCoverFilename.value = coverFilename
+    }
+
+    const saved = await createBook(buildPayload(coverFilename))
+    createdBook.value = saved
+    step.value = 'done'
+  } catch (err) {
+    applyApiErrors(err)
+    if (err?.status === 422) {
+      step.value = 'input'
+    }
+  } finally {
+    submitting.value = false
+  }
+}
+
+function startAnother() {
+  clearErrors()
+  clearCoverSelection()
+  form.category_id = ''
+  form.isbn = ''
+  form.name = ''
+  form.author = ''
+  form.publisher = ''
+  form.publish_year = ''
+  form.shelf = ''
+  form.quantity = '1'
+  form.description = ''
+  confirmedData.value = null
+  createdBook.value = null
+  step.value = 'input'
+}
+
+function goList() {
+  router.push({ name: 'books' })
+}
+
+function goHome() {
+  router.push({ name: 'home' })
+}
+
+onMounted(() => {
+  loadCategories()
+})
+
+onBeforeUnmount(() => {
+  revokePreviewUrl()
+})
+</script>
+
+<template>
+  <section class="card">
+    <div class="stepper" aria-label="Các bước đăng ký sách">
+      <div
+        class="step-item"
+        :class="{ active: step === 'input', done: step === 'confirm' || step === 'done' }"
+      >
+        1. Nhập thông tin
+      </div>
+      <div
+        class="step-item"
+        :class="{ active: step === 'confirm', done: step === 'done' }"
+      >
+        2. Xác nhận thông tin
+      </div>
+      <div class="step-item" :class="{ active: step === 'done', done: step === 'done' }">
+        3. Hoàn tất
+      </div>
+    </div>
+
+    <div v-if="generalError" class="alert alert-error" role="alert">
+      {{ generalError }}
+    </div>
+
+    <!-- Bước 1: Nhập thông tin -->
+    <form v-if="step === 'input'" @submit.prevent="goToConfirm" novalidate>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="book-category">
+            Thể loại <span class="required">*</span>
+          </label>
+          <select
+            id="book-category"
+            v-model="form.category_id"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.category_id) }"
+            :disabled="loadingCategories"
+          >
+            <option value="">-- Chọn thể loại --</option>
+            <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
+              {{ cat.name }} ({{ cat.code }})
+            </option>
+          </select>
+          <p v-if="fieldErrors.category_id" class="field-error">{{ fieldErrors.category_id }}</p>
+        </div>
+
+        <div class="form-group">
+          <label for="book-isbn">ISBN</label>
+          <input
+            id="book-isbn"
+            v-model="form.isbn"
+            type="text"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.isbn) }"
+            placeholder="Ví dụ: 978-604-323-6501"
+          />
+          <p v-if="fieldErrors.isbn" class="field-error">{{ fieldErrors.isbn }}</p>
+          <p v-else class="field-hint">
+            Không bắt buộc. 10 hoặc 13 chữ số; hệ thống tự bỏ dấu gạch ngang trước khi kiểm tra và lưu.
+          </p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="book-name">
+          Tên sách <span class="required">*</span>
+        </label>
+        <input
+          id="book-name"
+          v-model="form.name"
+          type="text"
+          class="input"
+          :class="{ 'has-error': Boolean(fieldErrors.name) }"
+          placeholder="Nhập tên sách..."
+        />
+        <p v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</p>
+        <p v-else class="field-hint">Bắt buộc, tối đa 250 ký tự.</p>
+      </div>
+
+      <div class="form-group">
+        <label for="book-author">
+          Tác giả <span class="required">*</span>
+        </label>
+        <input
+          id="book-author"
+          v-model="form.author"
+          type="text"
+          class="input"
+          :class="{ 'has-error': Boolean(fieldErrors.author) }"
+          placeholder="Nhiều tác giả ngăn cách bằng dấu phẩy..."
+        />
+        <p v-if="fieldErrors.author" class="field-error">{{ fieldErrors.author }}</p>
+        <p v-else class="field-hint">Bắt buộc, tối đa 250 ký tự.</p>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="book-publisher">Nhà xuất bản</label>
+          <input
+            id="book-publisher"
+            v-model="form.publisher"
+            type="text"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.publisher) }"
+            placeholder="Ví dụ: NXB Khoa học và Kỹ thuật"
+          />
+          <p v-if="fieldErrors.publisher" class="field-error">{{ fieldErrors.publisher }}</p>
+          <p v-else class="field-hint">Không bắt buộc, tối đa 100 ký tự.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="book-year">Năm xuất bản</label>
+          <input
+            id="book-year"
+            v-model="form.publish_year"
+            type="text"
+            inputmode="numeric"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.publish_year) }"
+            placeholder="Ví dụ: 2025"
+          />
+          <p v-if="fieldErrors.publish_year" class="field-error">{{ fieldErrors.publish_year }}</p>
+          <p v-else class="field-hint">Không bắt buộc, số nguyên từ 1900 đến năm hiện tại.</p>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="book-shelf">Vị trí kệ</label>
+          <input
+            id="book-shelf"
+            v-model="form.shelf"
+            type="text"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.shelf) }"
+            placeholder="Ví dụ: A2-05"
+          />
+          <p v-if="fieldErrors.shelf" class="field-error">{{ fieldErrors.shelf }}</p>
+          <p v-else class="field-hint">Không bắt buộc, tối đa 20 ký tự.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="book-quantity">
+            Số lượng <span class="required">*</span>
+          </label>
+          <input
+            id="book-quantity"
+            v-model="form.quantity"
+            type="number"
+            min="1"
+            max="999"
+            step="1"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.quantity) }"
+          />
+          <p v-if="fieldErrors.quantity" class="field-error">{{ fieldErrors.quantity }}</p>
+          <p v-else class="field-hint">Bắt buộc, số nguyên từ 1 đến 999.</p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="book-cover">Ảnh bìa</label>
+        <input
+          id="book-cover"
+          ref="coverInputRef"
+          type="file"
+          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+          class="input"
+          :class="{ 'has-error': Boolean(fieldErrors.cover) }"
+          @change="handleCoverChange"
+        />
+        <p v-if="fieldErrors.cover" class="field-error">{{ fieldErrors.cover }}</p>
+        <p v-else class="field-hint">Không bắt buộc. Chỉ chấp nhận jpg, jpeg, png; tối đa 2MB.</p>
+
+        <div v-if="coverPreviewUrl" class="cover-preview-box">
+          <img :src="coverPreviewUrl" alt="Xem trước ảnh bìa" class="cover-preview-img" />
+          <div>
+            <div style="font-size: 0.88rem; font-weight: 600">{{ coverFile?.name }}</div>
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              style="margin-top: 8px"
+              @click="clearCoverSelection"
+            >
+              Bỏ chọn ảnh
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="book-description">Mô tả</label>
+        <textarea
+          id="book-description"
+          v-model="form.description"
+          rows="4"
+          class="input"
+          :class="{ 'has-error': Boolean(fieldErrors.description) }"
+          placeholder="Nhập mô tả tóm tắt nội dung sách..."
+        ></textarea>
+        <p v-if="fieldErrors.description" class="field-error">{{ fieldErrors.description }}</p>
+        <p v-else class="field-hint">Không bắt buộc, tối đa 2000 ký tự.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" @click="goList">
+          Về danh sách
+        </button>
+        <button type="submit" class="btn btn-primary" :disabled="submitting">
+          {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Bước 2: Xác nhận thông tin -->
+    <div v-else-if="step === 'confirm'">
+      <p style="margin-top: 0; color: #475569">
+        Vui lòng kiểm tra lại thông tin sách trước khi đăng ký:
+      </p>
+
+      <div class="confirm-box">
+        <div class="confirm-row">
+          <span>Thể loại</span>
+          <strong>{{ confirmedData?.category_name }} ({{ confirmedData?.category_code }})</strong>
+        </div>
+        <div class="confirm-row">
+          <span>ISBN</span>
+          <strong>{{ confirmedData?.isbn || '—' }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Tên sách</span>
+          <strong>{{ confirmedData?.name }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Tác giả</span>
+          <strong>{{ confirmedData?.author }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Nhà xuất bản</span>
+          <strong>{{ confirmedData?.publisher || '—' }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Năm xuất bản</span>
+          <strong>{{ confirmedData?.publish_year ?? '—' }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Vị trí kệ</span>
+          <strong>{{ confirmedData?.shelf || '—' }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Số lượng</span>
+          <strong>{{ confirmedData?.quantity }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Ảnh bìa</span>
+          <div v-if="coverPreviewUrl" style="text-align: right">
+            <img :src="coverPreviewUrl" alt="Ảnh bìa sẽ lưu" class="cover-preview-img" />
+            <div style="font-size: 0.82rem; color: #475569; margin-top: 4px">
+              {{ coverFile?.name }}
+            </div>
+          </div>
+          <strong v-else>—</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Mô tả</span>
+          <p class="confirm-value-pre">{{ confirmedData?.description || '—' }}</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="submitting"
+          @click="backToEdit"
+        >
+          Sửa lại
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="submitting"
+          @click="confirmAndSave"
+        >
+          {{ submitting ? 'Đang đăng ký...' : 'Đăng ký' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Bước 3: Hoàn tất -->
+    <div v-else>
+      <div class="alert alert-success">
+        Bạn đã đăng ký thành công sách.
+      </div>
+
+      <div v-if="createdBook" class="confirm-box">
+        <div class="confirm-row">
+          <span>ID</span>
+          <strong>#{{ createdBook.id }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Thể loại</span>
+          <strong>{{ createdBook.category_name }} ({{ createdBook.category_code }})</strong>
+        </div>
+        <div class="confirm-row">
+          <span>ISBN</span>
+          <strong>{{ createdBook.isbn || '—' }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Tên sách</span>
+          <strong>{{ createdBook.name }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Tác giả</span>
+          <strong>{{ createdBook.author }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Vị trí kệ</span>
+          <strong>{{ createdBook.shelf || '—' }}</strong>
+        </div>
+        <div class="confirm-row">
+          <span>Số lượng</span>
+          <strong>{{ createdBook.quantity }}</strong>
+        </div>
+        <div v-if="createdBook.cover_url" class="confirm-row">
+          <span>Ảnh bìa</span>
+          <img :src="createdBook.cover_url" :alt="`Ảnh bìa ${createdBook.name}`" class="cover-preview-img" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" @click="goHome">
+          Trở về trang chủ
+        </button>
+        <button type="button" class="btn btn-secondary" @click="startAnother">
+          Đăng ký sách khác
+        </button>
+        <button type="button" class="btn btn-primary" @click="goList">
+          Trở về danh sách
+        </button>
+      </div>
+    </div>
+  </section>
+</template>
