@@ -143,7 +143,6 @@ async function goToConfirm() {
 
 function backToEdit() {
   clearErrors()
-  loadFailed.value = false
   step.value = 'input'
 }
 
@@ -202,7 +201,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="card">
+  <section class="blk">
+    <div class="blk-header">
+      <h2 class="blk-title">
+        THỂ LOẠI › SỬA —
+        <template v-if="step === 'input'">1) NHẬP THÔNG TIN</template>
+        <template v-else-if="step === 'confirm'">2) XÁC NHẬN THÔNG TIN</template>
+        <template v-else>3) HOÀN TẤT</template>
+      </h2>
+    </div>
+
     <div class="stepper" aria-label="Các bước sửa thể loại">
       <div
         class="step-item"
@@ -221,70 +229,76 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <p v-if="loading" role="status" class="result-meta">Đang tải thông tin thể loại...</p>
+    <p v-if="loading" role="status" class="empty-state">Đang tải thông tin thể loại...</p>
 
     <template v-else>
       <div v-if="generalError" class="alert alert-error" role="alert">
         {{ generalError }}
       </div>
 
-      <div v-if="loadFailed" class="actions">
+      <div v-if="loadFailed" class="btns">
         <button type="button" class="btn btn-secondary" @click="goList">Về danh sách</button>
         <button type="button" class="btn btn-primary" @click="loadCategory">Thử lại</button>
       </div>
 
       <!-- Bước 1: Nhập thông tin -->
-      <form v-else-if="step === 'input'" @submit.prevent="goToConfirm" novalidate>
-        <div class="form-group">
+      <form v-else-if="step === 'input'" class="form-stack" @submit.prevent="goToConfirm" novalidate>
+        <div class="fr">
           <label for="edit-cat-code">
             Mã thể loại <span class="required">*</span>
           </label>
-          <input
-            id="edit-cat-code"
-            v-model="form.code"
-            type="text"
-            class="input"
-            :class="{ 'has-error': Boolean(fieldErrors.code) }"
-            placeholder="Ví dụ: IT01"
-          />
-          <p v-if="fieldErrors.code" class="field-error">{{ fieldErrors.code }}</p>
-          <p v-else class="field-hint">Bắt buộc, tối đa 10 ký tự, chỉ gồm chữ in hoa và số.</p>
+          <div class="ctl">
+            <input
+              id="edit-cat-code"
+              v-model="form.code"
+              type="text"
+              class="input input-short"
+              :class="{ 'has-error': Boolean(fieldErrors.code) }"
+              placeholder="Ví dụ: IT01"
+            />
+            <p v-if="fieldErrors.code" class="field-error">{{ fieldErrors.code }}</p>
+            <p v-else class="field-hint">Bắt buộc, tối đa 10 ký tự, chỉ gồm chữ in hoa và số.</p>
+          </div>
         </div>
 
-        <div class="form-group">
+        <div class="fr">
           <label for="edit-cat-name">
             Tên thể loại <span class="required">*</span>
           </label>
-          <input
-            id="edit-cat-name"
-            v-model="form.name"
-            type="text"
-            class="input"
-            :class="{ 'has-error': Boolean(fieldErrors.name) }"
-            placeholder="Ví dụ: Công nghệ thông tin"
-          />
-          <p v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</p>
-          <p v-else class="field-hint">Bắt buộc, tối đa 50 ký tự, không trùng với thể loại khác.</p>
+          <div class="ctl">
+            <input
+              id="edit-cat-name"
+              v-model="form.name"
+              type="text"
+              class="input"
+              :class="{ 'has-error': Boolean(fieldErrors.name) }"
+              placeholder="Ví dụ: Công nghệ thông tin"
+            />
+            <p v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</p>
+            <p v-else class="field-hint">Bắt buộc, tối đa 50 ký tự, không trùng với thể loại khác.</p>
+          </div>
         </div>
 
-        <div class="form-group">
+        <div class="fr">
           <label for="edit-cat-order">
             Thứ tự hiển thị <span class="required">*</span>
           </label>
-          <input
-            id="edit-cat-order"
-            v-model="form.sort_order"
-            type="text"
-            inputmode="numeric"
-            class="input"
-            :class="{ 'has-error': Boolean(fieldErrors.sort_order) }"
-            placeholder="Ví dụ: 10"
-          />
-          <p v-if="fieldErrors.sort_order" class="field-error">{{ fieldErrors.sort_order }}</p>
-          <p v-else class="field-hint">Số nguyên từ 0 đến 999. Số nhỏ hiển thị trước trong danh sách chọn.</p>
+          <div class="ctl">
+            <input
+              id="edit-cat-order"
+              v-model="form.sort_order"
+              type="text"
+              inputmode="numeric"
+              class="input input-short"
+              :class="{ 'has-error': Boolean(fieldErrors.sort_order) }"
+              placeholder="Ví dụ: 10"
+            />
+            <p v-if="fieldErrors.sort_order" class="field-error">{{ fieldErrors.sort_order }}</p>
+            <p v-else class="field-hint">Số nguyên từ 0 đến 999. Số nhỏ hiển thị trước trong danh sách chọn.</p>
+          </div>
         </div>
 
-        <div class="actions">
+        <div class="btns">
           <button type="button" class="btn btn-secondary" @click="goList">
             Về danh sách
           </button>
@@ -294,28 +308,34 @@ onBeforeUnmount(() => {
         </div>
       </form>
 
-      <!-- Bước 2: Xác nhận thông tin -->
-      <div v-else-if="step === 'confirm'">
-        <p style="margin-top: 0; color: #475569">
+      <!-- Bước 2: Xác nhận thông tin (chỉ đọc theo mẫu) -->
+      <div v-else-if="step === 'confirm'" class="form-stack">
+        <p style="margin: 0 0 14px; color: var(--ink-muted)">
           Vui lòng kiểm tra lại thông tin thể loại trước khi cập nhật:
         </p>
 
-        <div class="confirm-box">
-          <div class="confirm-row">
-            <span>Mã thể loại</span>
-            <strong class="code-pill">{{ form.code }}</strong>
-          </div>
-          <div class="confirm-row">
-            <span>Tên thể loại</span>
-            <strong>{{ form.name }}</strong>
-          </div>
-          <div class="confirm-row">
-            <span>Thứ tự hiển thị</span>
-            <strong>{{ form.sort_order }}</strong>
+        <div class="fr">
+          <span class="fr-label">Mã thể loại</span>
+          <div class="ctl">
+            <input type="text" class="input input-short" :value="form.code" readonly />
           </div>
         </div>
 
-        <div class="actions">
+        <div class="fr">
+          <span class="fr-label">Tên thể loại</span>
+          <div class="ctl">
+            <input type="text" class="input" :value="form.name" readonly />
+          </div>
+        </div>
+
+        <div class="fr">
+          <span class="fr-label">Thứ tự hiển thị</span>
+          <div class="ctl">
+            <input type="text" class="input input-short" :value="form.sort_order" readonly />
+          </div>
+        </div>
+
+        <div class="btns">
           <button
             type="button"
             class="btn btn-secondary"
@@ -348,7 +368,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="confirm-row">
             <span>Mã thể loại</span>
-            <strong class="code-pill">{{ updatedItem.code }}</strong>
+            <span><strong class="code-pill">{{ updatedItem.code }}</strong></span>
           </div>
           <div class="confirm-row">
             <span>Tên thể loại</span>
@@ -360,7 +380,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="actions">
+        <div class="btns">
           <button type="button" class="btn btn-secondary" @click="goHome">
             Trở về trang chủ
           </button>

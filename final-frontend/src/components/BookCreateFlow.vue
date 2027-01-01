@@ -262,7 +262,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="card">
+  <section class="blk">
+    <div class="blk-header">
+      <h2 class="blk-title">
+        SÁCH › ĐĂNG KÝ —
+        <template v-if="step === 'input'">1) NHẬP THÔNG TIN</template>
+        <template v-else-if="step === 'confirm'">2) XÁC NHẬN THÔNG TIN</template>
+        <template v-else>3) HOÀN TẤT</template>
+      </h2>
+    </div>
+
     <div class="stepper" aria-label="Các bước đăng ký sách">
       <div
         class="step-item"
@@ -285,13 +294,13 @@ onBeforeUnmount(() => {
       {{ generalError }}
     </div>
 
-    <!-- Bước 1: Nhập thông tin -->
-    <form v-if="step === 'input'" @submit.prevent="goToConfirm" novalidate>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="book-category">
-            Thể loại <span class="required">*</span>
-          </label>
+    <!-- Bước 1: Nhập thông tin (10 trường theo đúng thứ tự đặc tả) -->
+    <form v-if="step === 'input'" class="form-stack" @submit.prevent="goToConfirm" novalidate>
+      <div class="fr">
+        <label for="book-category">
+          Thể loại <span class="required">*</span>
+        </label>
+        <div class="ctl">
           <select
             id="book-category"
             v-model="form.category_id"
@@ -306,9 +315,11 @@ onBeforeUnmount(() => {
           </select>
           <p v-if="fieldErrors.category_id" class="field-error">{{ fieldErrors.category_id }}</p>
         </div>
+      </div>
 
-        <div class="form-group">
-          <label for="book-isbn">ISBN</label>
+      <div class="fr">
+        <label for="book-isbn">ISBN</label>
+        <div class="ctl">
           <input
             id="book-isbn"
             v-model="form.isbn"
@@ -319,46 +330,50 @@ onBeforeUnmount(() => {
           />
           <p v-if="fieldErrors.isbn" class="field-error">{{ fieldErrors.isbn }}</p>
           <p v-else class="field-hint">
-            Không bắt buộc. 10 hoặc 13 chữ số; hệ thống tự bỏ dấu gạch ngang trước khi kiểm tra và lưu.
+            Không bắt buộc. 10 hoặc 13 chữ số; hệ thống bỏ dấu gạch ngang trước khi kiểm tra và lưu.
           </p>
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="fr">
         <label for="book-name">
           Tên sách <span class="required">*</span>
         </label>
-        <input
-          id="book-name"
-          v-model="form.name"
-          type="text"
-          class="input"
-          :class="{ 'has-error': Boolean(fieldErrors.name) }"
-          placeholder="Nhập tên sách..."
-        />
-        <p v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</p>
-        <p v-else class="field-hint">Bắt buộc, tối đa 250 ký tự.</p>
+        <div class="ctl">
+          <input
+            id="book-name"
+            v-model="form.name"
+            type="text"
+            class="input input-wide"
+            :class="{ 'has-error': Boolean(fieldErrors.name) }"
+            placeholder="Nhập tên sách..."
+          />
+          <p v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</p>
+          <p v-else class="field-hint">Bắt buộc, tối đa 250 ký tự.</p>
+        </div>
       </div>
 
-      <div class="form-group">
+      <div class="fr">
         <label for="book-author">
           Tác giả <span class="required">*</span>
         </label>
-        <input
-          id="book-author"
-          v-model="form.author"
-          type="text"
-          class="input"
-          :class="{ 'has-error': Boolean(fieldErrors.author) }"
-          placeholder="Nhiều tác giả ngăn cách bằng dấu phẩy..."
-        />
-        <p v-if="fieldErrors.author" class="field-error">{{ fieldErrors.author }}</p>
-        <p v-else class="field-hint">Bắt buộc, tối đa 250 ký tự.</p>
+        <div class="ctl">
+          <input
+            id="book-author"
+            v-model="form.author"
+            type="text"
+            class="input input-wide"
+            :class="{ 'has-error': Boolean(fieldErrors.author) }"
+            placeholder="Nhiều tác giả ngăn cách bằng dấu phẩy..."
+          />
+          <p v-if="fieldErrors.author" class="field-error">{{ fieldErrors.author }}</p>
+          <p v-else class="field-hint">Bắt buộc, tối đa 250 ký tự.</p>
+        </div>
       </div>
 
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="book-publisher">Nhà xuất bản</label>
+      <div class="fr">
+        <label for="book-publisher">Nhà xuất bản</label>
+        <div class="ctl">
           <input
             id="book-publisher"
             v-model="form.publisher"
@@ -370,15 +385,17 @@ onBeforeUnmount(() => {
           <p v-if="fieldErrors.publisher" class="field-error">{{ fieldErrors.publisher }}</p>
           <p v-else class="field-hint">Không bắt buộc, tối đa 100 ký tự.</p>
         </div>
+      </div>
 
-        <div class="form-group">
-          <label for="book-year">Năm xuất bản</label>
+      <div class="fr">
+        <label for="book-year">Năm xuất bản</label>
+        <div class="ctl">
           <input
             id="book-year"
             v-model="form.publish_year"
             type="text"
             inputmode="numeric"
-            class="input"
+            class="input input-short"
             :class="{ 'has-error': Boolean(fieldErrors.publish_year) }"
             placeholder="Ví dụ: 2025"
           />
@@ -387,31 +404,33 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="book-shelf">Vị trí kệ</label>
+      <div class="fr">
+        <label for="book-shelf">Vị trí kệ</label>
+        <div class="ctl">
           <input
             id="book-shelf"
             v-model="form.shelf"
             type="text"
-            class="input"
+            class="input input-short"
             :class="{ 'has-error': Boolean(fieldErrors.shelf) }"
             placeholder="Ví dụ: A2-05"
           />
           <p v-if="fieldErrors.shelf" class="field-error">{{ fieldErrors.shelf }}</p>
           <p v-else class="field-hint">Không bắt buộc, tối đa 20 ký tự.</p>
         </div>
+      </div>
 
-        <div class="form-group">
-          <label for="book-quantity">
-            Số lượng <span class="required">*</span>
-          </label>
+      <div class="fr">
+        <label for="book-quantity">
+          Số lượng <span class="required">*</span>
+        </label>
+        <div class="ctl">
           <input
             id="book-quantity"
             v-model="form.quantity"
             type="text"
             inputmode="numeric"
-            class="input"
+            class="input input-short"
             :class="{ 'has-error': Boolean(fieldErrors.quantity) }"
           />
           <p v-if="fieldErrors.quantity" class="field-error">{{ fieldErrors.quantity }}</p>
@@ -419,51 +438,55 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="fr">
         <label for="book-cover">Ảnh bìa</label>
-        <input
-          id="book-cover"
-          ref="coverInputRef"
-          type="file"
-          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-          class="input"
-          :class="{ 'has-error': Boolean(fieldErrors.cover) }"
-          @change="handleCoverChange"
-        />
-        <p v-if="fieldErrors.cover" class="field-error">{{ fieldErrors.cover }}</p>
-        <p v-else class="field-hint">Không bắt buộc. Chỉ chấp nhận jpg, jpeg, png; tối đa 2MB.</p>
+        <div class="ctl">
+          <input
+            id="book-cover"
+            ref="coverInputRef"
+            type="file"
+            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.cover) }"
+            @change="handleCoverChange"
+          />
+          <p v-if="fieldErrors.cover" class="field-error">{{ fieldErrors.cover }}</p>
+          <p v-else class="field-hint">Không bắt buộc. Chỉ chấp nhận jpg, jpeg, png; tối đa 2MB.</p>
 
-        <div v-if="coverPreviewUrl" class="cover-preview-box">
-          <img :src="coverPreviewUrl" alt="Xem trước ảnh bìa" class="cover-preview-img" />
-          <div>
-            <div style="font-size: 0.88rem; font-weight: 600">{{ coverFile?.name }}</div>
-            <button
-              type="button"
-              class="btn btn-sm btn-secondary"
-              style="margin-top: 8px"
-              @click="clearCoverSelection"
-            >
-              Bỏ chọn ảnh
-            </button>
+          <div v-if="coverPreviewUrl" class="cover-preview-box">
+            <img :src="coverPreviewUrl" alt="Xem trước ảnh bìa" class="cover-preview-img" />
+            <div>
+              <div style="font-size: 13px; font-weight: 600">{{ coverFile?.name }}</div>
+              <button
+                type="button"
+                class="btn btn-sm btn-secondary"
+                style="margin-top: 8px"
+                @click="clearCoverSelection"
+              >
+                Bỏ chọn ảnh
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="fr">
         <label for="book-description">Mô tả</label>
-        <textarea
-          id="book-description"
-          v-model="form.description"
-          rows="4"
-          class="input"
-          :class="{ 'has-error': Boolean(fieldErrors.description) }"
-          placeholder="Nhập mô tả tóm tắt nội dung sách..."
-        ></textarea>
-        <p v-if="fieldErrors.description" class="field-error">{{ fieldErrors.description }}</p>
-        <p v-else class="field-hint">Không bắt buộc, tối đa 2000 ký tự.</p>
+        <div class="ctl">
+          <textarea
+            id="book-description"
+            v-model="form.description"
+            rows="4"
+            class="input"
+            :class="{ 'has-error': Boolean(fieldErrors.description) }"
+            placeholder="Nhập mô tả tóm tắt nội dung sách..."
+          ></textarea>
+          <p v-if="fieldErrors.description" class="field-error">{{ fieldErrors.description }}</p>
+          <p v-else class="field-hint">Không bắt buộc, tối đa 2000 ký tự.</p>
+        </div>
       </div>
 
-      <div class="actions">
+      <div class="btns">
         <button type="button" class="btn btn-secondary" @click="goList">
           Về danh sách
         </button>
@@ -473,62 +496,89 @@ onBeforeUnmount(() => {
       </div>
     </form>
 
-    <!-- Bước 2: Xác nhận thông tin -->
-    <div v-else-if="step === 'confirm'">
-      <p style="margin-top: 0; color: #475569">
+    <!-- Bước 2: Xác nhận thông tin (chỉ đọc theo mẫu) -->
+    <div v-else-if="step === 'confirm'" class="form-stack">
+      <p style="margin: 0 0 14px; color: var(--ink-muted)">
         Vui lòng kiểm tra lại thông tin sách trước khi đăng ký:
       </p>
 
-      <div class="confirm-box">
-        <div class="confirm-row">
-          <span>Thể loại</span>
-          <strong>{{ confirmedData?.category_name }} ({{ confirmedData?.category_code }})</strong>
-        </div>
-        <div class="confirm-row">
-          <span>ISBN</span>
-          <strong>{{ confirmedData?.isbn || '—' }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Tên sách</span>
-          <strong>{{ confirmedData?.name }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Tác giả</span>
-          <strong>{{ confirmedData?.author }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Nhà xuất bản</span>
-          <strong>{{ confirmedData?.publisher || '—' }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Năm xuất bản</span>
-          <strong>{{ confirmedData?.publish_year ?? '—' }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Vị trí kệ</span>
-          <strong>{{ confirmedData?.shelf || '—' }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Số lượng</span>
-          <strong>{{ confirmedData?.quantity }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Ảnh bìa</span>
-          <div v-if="coverPreviewUrl" style="text-align: right">
-            <img :src="coverPreviewUrl" alt="Ảnh bìa sẽ lưu" class="cover-preview-img" />
-            <div style="font-size: 0.82rem; color: #475569; margin-top: 4px">
-              {{ coverFile?.name }}
-            </div>
+      <div class="fr">
+        <span class="fr-label">Thể loại</span>
+        <div class="ctl">
+          <div class="readonly-box">
+            {{ confirmedData?.category_name }} ({{ confirmedData?.category_code }})
           </div>
-          <strong v-else>—</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Mô tả</span>
-          <p class="confirm-value-pre">{{ confirmedData?.description || '—' }}</p>
         </div>
       </div>
 
-      <div class="actions">
+      <div class="fr">
+        <span class="fr-label">ISBN</span>
+        <div class="ctl">
+          <div class="readonly-box">{{ confirmedData?.isbn || '—' }}</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Tên sách</span>
+        <div class="ctl">
+          <div class="readonly-box input-wide">{{ confirmedData?.name }}</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Tác giả</span>
+        <div class="ctl">
+          <div class="readonly-box input-wide">{{ confirmedData?.author }}</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Nhà xuất bản</span>
+        <div class="ctl">
+          <div class="readonly-box">{{ confirmedData?.publisher || '—' }}</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Năm xuất bản</span>
+        <div class="ctl">
+          <div class="readonly-box input-short">{{ confirmedData?.publish_year ?? '—' }}</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Vị trí kệ</span>
+        <div class="ctl">
+          <div class="readonly-box input-short">{{ confirmedData?.shelf || '—' }}</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Số lượng</span>
+        <div class="ctl">
+          <div class="readonly-box input-short">{{ confirmedData?.quantity }}</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Ảnh bìa</span>
+        <div class="ctl">
+          <div v-if="coverPreviewUrl" class="cover-preview-box" style="margin-top: 0">
+            <img :src="coverPreviewUrl" alt="Ảnh bìa sẽ lưu" class="cover-preview-img" />
+            <div style="font-size: 12.5px; color: var(--ink-muted)">{{ coverFile?.name }}</div>
+          </div>
+          <div v-else class="readonly-box input-short">—</div>
+        </div>
+      </div>
+
+      <div class="fr">
+        <span class="fr-label">Mô tả</span>
+        <div class="ctl">
+          <div class="readonly-box input-wide pre">{{ confirmedData?.description || '—' }}</div>
+        </div>
+      </div>
+
+      <div class="btns">
         <button
           type="button"
           class="btn btn-secondary"
@@ -589,7 +639,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="actions">
+      <div class="btns">
         <button type="button" class="btn btn-secondary" @click="goHome">
           Trở về trang chủ
         </button>

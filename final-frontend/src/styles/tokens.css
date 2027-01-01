@@ -1,0 +1,65 @@
+/* ==========================================================================
+ * Design Tokens — Hệ thống Quản lý Thư viện (No4 · Team 24)
+ * Chuẩn hóa theo giao diện mẫu No4_quan_ly_thu_vien.html để dùng chung
+ * xuyên suốt mọi phân hệ (A · B · C) và dễ bảo trì/nâng cấp.
+ * ========================================================================== */
+
+:root {
+  /* Màu chủ đạo (Sky Blue palette theo đặc tả giao diện mẫu) */
+  --sky: #2b8adb;
+  --sky-hover: #1a75c4;
+  --sky-d: #1a5f9e;
+  --sky-l: #ddeefb;
+  --sky-xl: #f0f8fe;
+
+  /* Nền, bề mặt & đường viền */
+  --bg: #eaf4fc;
+  --surface: #ffffff;
+  --line: #bfe0f7;
+  --input-border: #8cc4ee;
+
+  /* Màu chữ */
+  --ink: #17324d;
+  --ink-muted: #4a6a88;
+  --ink-subtle: #5b7a93;
+
+  /* Màu trạng thái ngữ nghĩa (Semantic tokens) */
+  --ok-fg: #1f6b3a;
+  --ok-bg: #eaf7ee;
+  --ok-border: #a9d9b8;
+
+  --warn-fg: #8a4b12;
+  --warn-bg: #fff3e6;
+  --warn-border: #f0c9a0;
+
+  --danger-fg: #8a1f1f;
+  --danger-bg: #fdecec;
+  --danger-border: #f0b4b4;
+  --danger-solid: #c62828;
+  --danger-solid-hover: #a51d1d;
+
+  --muted-fg: #555555;
+  --muted-bg: #f0f0f0;
+  --muted-border: #cccccc;
+
+  /* Kiểu chữ */
+  --font-sans: "Segoe UI", Arial, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Bo góc */
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+
+  /* Đổ bóng */
+  --shadow-blk: 0 1px 4px rgba(43, 138, 219, 0.12);
+  --shadow-btn: 0 1px 3px rgba(43, 138, 219, 0.3);
+  --shadow-dd: 0 4px 14px rgba(23, 50, 77, 0.18);
+  --shadow-dlg: 0 10px 30px rgba(23, 50, 77, 0.28);
+
+  /* Kích thước khung */
+  --container-max: 1180px;
+  --form-max: 820px;
+  --form-label-w: 190px;
+}

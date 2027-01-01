@@ -181,16 +181,33 @@ defineExpose({ loadCategories })
 </script>
 
 <template>
-  <section class="card">
-    <div class="toolbar">
-      <form class="search-form" @submit.prevent="submitSearch">
-        <input
-          v-model="searchInput"
-          type="text"
-          class="input"
-          placeholder="Tìm theo mã hoặc tên thể loại..."
-          aria-label="Từ khóa"
-        />
+  <section class="blk">
+    <div class="blk-header">
+      <div>
+        <h2 class="blk-title">THỂ LOẠI › TÌM KIẾM</h2>
+        <p class="blk-subtitle">Quản lý danh mục thể loại sách, thứ tự hiển thị và số đầu sách liên kết.</p>
+      </div>
+      <button type="button" class="btn btn-primary" @click="goCreate">
+        + Thêm thể loại
+      </button>
+    </div>
+
+    <form class="form-stack" @submit.prevent="submitSearch">
+      <div class="fr">
+        <label for="cat-search-keyword">Từ khóa</label>
+        <div class="ctl">
+          <input
+            id="cat-search-keyword"
+            v-model="searchInput"
+            type="text"
+            class="input input-wide"
+            placeholder="Tìm theo mã hoặc tên thể loại..."
+            aria-label="Từ khóa"
+          />
+        </div>
+      </div>
+
+      <div class="btns">
         <button type="submit" class="btn btn-primary" :disabled="loading">Tìm kiếm</button>
         <button
           v-if="activeQuery || searchInput"
@@ -201,34 +218,32 @@ defineExpose({ loadCategories })
         >
           Xóa lọc
         </button>
-      </form>
+      </div>
+    </form>
 
-      <button type="button" class="btn btn-primary" @click="goCreate">
-        + Thêm thể loại
-      </button>
-    </div>
-
-    <div v-if="actionSuccess" class="alert alert-success" role="status">
+    <div v-if="actionSuccess" class="alert alert-success" role="status" style="margin-top: 14px">
       {{ actionSuccess }}
     </div>
 
-    <div v-if="actionError" class="alert alert-error" role="alert">
+    <div v-if="actionError" class="alert alert-error" role="alert" style="margin-top: 14px">
       {{ actionError }}
     </div>
 
-    <div v-if="errorMessage" class="alert alert-error" role="alert">
+    <div v-if="errorMessage" class="alert alert-error" role="alert" style="margin-top: 14px">
       {{ errorMessage }}
     </div>
 
     <template v-else>
-      <div class="result-meta result-meta-bar">
-        <span v-if="loading">Đang tải dữ liệu...</span>
-        <span v-else>
-          Số thể loại tìm thấy: <strong>{{ total }}</strong>
-          <template v-if="activeQuery">
-            (từ khóa "<strong>{{ activeQuery }}</strong>")
-          </template>
-        </span>
+      <div class="cnt-row">
+        <p class="count-text">
+          <span v-if="loading">Đang tải dữ liệu...</span>
+          <span v-else>
+            Số thể loại tìm thấy: <strong>{{ total }}</strong>
+            <template v-if="activeQuery">
+              (từ khóa "<strong>{{ activeQuery }}</strong>")
+            </template>
+          </span>
+        </p>
 
         <label class="limit-picker">
           <span>Hiển thị:</span>
@@ -244,22 +259,22 @@ defineExpose({ loadCategories })
       </div>
 
       <div v-if="!loading && items.length === 0" class="empty-state">
-        <p style="margin: 0 0 8px; font-weight: 600">Không tìm thấy thể loại nào phù hợp.</p>
-        <p style="margin: 0; font-size: 0.9rem">
+        <p style="margin: 0 0 6px; font-weight: 600">Không tìm thấy thể loại nào phù hợp.</p>
+        <p style="margin: 0; font-size: 13px">
           Hãy thử từ khóa khác hoặc xóa bộ lọc để xem toàn bộ danh sách.
         </p>
       </div>
 
       <div v-else class="table-wrap">
-        <table>
+        <table class="lst">
           <thead>
             <tr>
-              <th style="width: 65px">STT</th>
+              <th style="width: 60px">STT</th>
               <th style="width: 130px">Mã</th>
               <th>Tên thể loại</th>
-              <th style="width: 110px">Thứ tự</th>
-              <th style="width: 120px">Số đầu sách</th>
-              <th style="width: 165px">Thao tác</th>
+              <th class="num" style="width: 100px">Thứ tự</th>
+              <th class="num" style="width: 120px">Số đầu sách</th>
+              <th style="width: 140px">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -269,13 +284,13 @@ defineExpose({ loadCategories })
                 <span class="code-pill">{{ item.code }}</span>
               </td>
               <td>{{ item.name }}</td>
-              <td>{{ item.sort_order }}</td>
-              <td>{{ item.book_count ?? 0 }}</td>
-              <td>
+              <td class="num">{{ item.sort_order }}</td>
+              <td class="num">{{ item.book_count ?? 0 }}</td>
+              <td class="act">
                 <div class="row-actions">
                   <button
                     type="button"
-                    class="btn btn-sm btn-secondary"
+                    class="btn btn-sm"
                     :disabled="deleting"
                     @click="goEdit(item)"
                   >
@@ -296,22 +311,28 @@ defineExpose({ loadCategories })
         </table>
       </div>
 
-      <div v-if="total > 0" class="pagination">
-        <span class="result-meta" style="margin: 0">
-          Trang <strong>{{ page }}</strong> / {{ totalPages }}
-        </span>
-        <div class="pagination-controls">
+      <div v-if="total > 0" class="pg">
+        <span>Trang <strong>{{ page }}</strong> / {{ totalPages }}</span>
+        <div class="pn">
           <button
             type="button"
-            class="btn btn-sm"
             :disabled="loading || page <= 1"
             @click="goToPage(page - 1)"
           >
             Trước
           </button>
           <button
+            v-for="p in totalPages"
+            :key="p"
             type="button"
-            class="btn btn-sm"
+            :class="{ on: p === page }"
+            :disabled="loading"
+            @click="goToPage(p)"
+          >
+            {{ p }}
+          </button>
+          <button
+            type="button"
             :disabled="loading || page >= totalPages"
             @click="goToPage(page + 1)"
           >
@@ -329,11 +350,14 @@ defineExpose({ loadCategories })
       aria-labelledby="delete-category-title"
       @click.self="cancelDelete"
     >
-      <div class="modal-card">
-        <h2 id="delete-category-title" style="margin: 0 0 10px; font-size: 1.08rem">
-          Xác nhận xóa thể loại
-        </h2>
-        <p style="margin: 0 0 12px; color: #334155">
+      <div class="dlg">
+        <div class="dlg-h">
+          <span id="delete-category-title">Xác nhận xóa thể loại</span>
+          <button type="button" class="x" aria-label="Đóng" :disabled="deleting" @click="cancelDelete">
+            ×
+          </button>
+        </div>
+        <p style="margin: 0 0 12px">
           Bạn có chắc chắn muốn xóa thể loại
           <strong>{{ deleteTarget.name }}</strong>
           (<span class="code-pill">{{ deleteTarget.code }}</span>)?
@@ -341,11 +365,16 @@ defineExpose({ loadCategories })
         <p v-if="(deleteTarget.book_count ?? 0) > 0" class="alert alert-error" style="margin-bottom: 12px">
           Thể loại đang có sách, không thể xóa.
         </p>
-        <div class="actions">
+        <div class="btns actions-end">
           <button type="button" class="btn btn-secondary" :disabled="deleting" @click="cancelDelete">
             Hủy
           </button>
-          <button type="button" class="btn btn-danger" :disabled="deleting" @click="confirmDelete">
+          <button
+            type="button"
+            class="btn btn-danger btn-solid"
+            :disabled="deleting"
+            @click="confirmDelete"
+          >
             {{ deleting ? 'Đang xóa...' : 'Xác nhận xóa' }}
           </button>
         </div>
