@@ -1,8 +1,10 @@
 <script setup>
 import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { createCategory, validateCategory } from '../api/categories'
 
 const emit = defineEmits(['created', 'back-to-list'])
+const router = useRouter()
 
 const step = ref('input') // 'input' | 'confirm' | 'done'
 const submitting = ref(false)
@@ -96,6 +98,15 @@ function startAnother() {
   createdItem.value = null
   step.value = 'input'
 }
+
+function goList() {
+  emit('back-to-list')
+  router.push({ name: 'categories' })
+}
+
+function goHome() {
+  router.push({ name: 'home' })
+}
 </script>
 
 <template>
@@ -132,7 +143,6 @@ function startAnother() {
           id="cat-code"
           v-model="form.code"
           type="text"
-          maxlength="10"
           class="input"
           :class="{ 'has-error': Boolean(fieldErrors.code) }"
           placeholder="Ví dụ: AI01"
@@ -149,7 +159,6 @@ function startAnother() {
           id="cat-name"
           v-model="form.name"
           type="text"
-          maxlength="50"
           class="input"
           :class="{ 'has-error': Boolean(fieldErrors.name) }"
           placeholder="Ví dụ: Trí tuệ nhân tạo"
@@ -178,7 +187,7 @@ function startAnother() {
       </div>
 
       <div class="actions">
-        <button type="button" class="btn btn-secondary" @click="emit('back-to-list')">
+        <button type="button" class="btn btn-secondary" @click="goList">
           Về danh sách
         </button>
         <button type="submit" class="btn btn-primary" :disabled="submitting">
@@ -231,7 +240,7 @@ function startAnother() {
     <!-- Bước 3: Hoàn tất -->
     <div v-else>
       <div class="alert alert-success">
-        Bạn đã đăng ký thành công thể loại <strong>{{ createdItem?.name }}</strong> ({{ createdItem?.code }}).
+        Bạn đã đăng ký thành công thể loại.
       </div>
 
       <div v-if="createdItem" class="confirm-box">
@@ -254,10 +263,13 @@ function startAnother() {
       </div>
 
       <div class="actions">
+        <button type="button" class="btn btn-secondary" @click="goHome">
+          Trở về trang chủ
+        </button>
         <button type="button" class="btn btn-secondary" @click="startAnother">
           Đăng ký thể loại khác
         </button>
-        <button type="button" class="btn btn-primary" @click="emit('back-to-list')">
+        <button type="button" class="btn btn-primary" @click="goList">
           Trở về danh sách
         </button>
       </div>

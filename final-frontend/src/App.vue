@@ -1,40 +1,54 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import CategoryList from './components/CategoryList.vue'
-import CategoryCreateFlow from './components/CategoryCreateFlow.vue'
 import LoginForm from './components/LoginForm.vue'
 import { getSession, logout } from './api/auth'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
 const router = useRouter()
+
 const isHistoryRoute = computed(() => ['history', 'history-detail'].includes(route.name))
+const isCategoryRoute = computed(() => ['categories', 'category-create', 'category-edit'].includes(route.name))
+const isBookRoute = computed(() => ['books', 'book-create'].includes(route.name))
+const isAdminRoute = computed(() => isHistoryRoute.value || isCategoryRoute.value || isBookRoute.value)
+
 const account = ref(null)
 const loading = ref(true)
 const signingOut = ref(false)
 const message = ref('')
-const page = ref('home')
 const menu = ref(null)
 const isAdmin = computed(() => account.value?.role === 'admin')
-const adminSections = ['Sách', 'Bạn đọc', 'Mượn sách', 'Sổ cái', 'Lịch sử mượn']
+
+const adminSections = [
+  { label: 'Thể loại', routeName: 'categories', primary: true },
+  { label: 'Sách', routeName: null },
+  { label: 'Bạn đọc', routeName: null },
+  { label: 'Mượn sách', routeName: null },
+  { label: 'Sổ cái', routeName: null },
+  { label: 'Lịch sử mượn', routeName: 'history' },
+]
 const readerSections = ['Tra cứu sách', 'Sách của tôi', 'Hồ sơ']
 
 watch([() => route.fullPath, () => account.value?.role, loading], () => {
-  if (loading.value || isAdmin.value || !isHistoryRoute.value) return
-  page.value = 'home'
+  if (loading.value || isAdmin.value || !isAdminRoute.value) return
   router.replace({ name: 'home' })
 }, { immediate: true })
 
 function setAccount(user) {
   account.value = user
-  if (!user || (user.role !== 'admin' && isHistoryRoute.value)) router.replace({ name: 'home' })
-  page.value = 'home'
+  if (!user || (user.role !== 'admin' && isAdminRoute.value)) {
+    router.replace({ name: 'home' })
+  }
   message.value = ''
 }
 
 function goHome() {
-  page.value = 'home'
   router.push({ name: 'home' })
+}
+
+function goSection(section) {
+  if (!section.routeName) return
+  router.push({ name: section.routeName })
 }
 
 function expireSession() {
@@ -104,13 +118,24 @@ onUnmounted(() => {
         </details>
       </header>
 
-      <nav v-if="page === 'home' && !isHistoryRoute" class="card sections" aria-label="Chức năng thư viện">
-        <button v-if="isAdmin" class="btn btn-primary" @click="page = 'list'">Thể loại</button>
-        <button v-for="label in isAdmin ? adminSections : readerSections" :key="label" class="btn"
-          :disabled="!isAdmin || label !== 'Lịch sử mượn'"
-          @click="router.push({ name: 'history' })">
-          {{ label }}
-        </button>
+      <nav v-if="!isAdminRoute" class="card sections" aria-label="Chức năng thư viện">
+        <template v-if="isAdmin">
+          <button
+            v-for="section in adminSections"
+            :key="section.label"
+            class="btn"
+            :class="{ 'btn-primary': section.primary }"
+            :disabled="!section.routeName"
+            @click="goSection(section)"
+          >
+            {{ section.label }}
+          </button>
+        </template>
+        <template v-else>
+          <button v-for="label in readerSections" :key="label" class="btn" disabled>
+            {{ label }}
+          </button>
+        </template>
       </nav>
       <template v-else-if="isAdmin && isHistoryRoute">
         <nav class="nav-tabs" aria-label="Lịch sử mượn">
@@ -118,14 +143,52 @@ onUnmounted(() => {
         </nav>
         <div class="no13-scope"><RouterView /></div>
       </template>
-      <template v-else-if="isAdmin">
+      <template v-else-if="isAdmin && isCategoryRoute">
         <nav class="nav-tabs" aria-label="Quản lý thể loại">
-          <button class="tab-btn" @click="page = 'home'">Trang chủ</button>
-          <button class="tab-btn" :class="{ active: page === 'list' }" @click="page = 'list'">Thể loại</button>
-          <button class="tab-btn" :class="{ active: page === 'create' }" @click="page = 'create'">Thêm thể loại</button>
+          <button class="tab-btn" @click="goHome">Trang chủ</button>
+          <button
+            class="tab-btn"
+            :class="{ active: route.name === 'categories' }"
+            @click="router.push({ name: 'categories' })"
+          >
+            Thể loại
+          </button>
+          <button
+            class="tab-btn"
+            :class="{ active: route.name === 'category-create' }"
+            @click="router.push({ name: 'category-create' })"
+          >
+            Thêm thể loại
+          </button>
+          <button
+            v-if="route.name === 'category-edit'"
+            class="tab-btn active"
+            type="button"
+          >
+            Sửa thể loại
+          </button>
         </nav>
-        <CategoryList v-if="page === 'list'" @go-create="page = 'create'" />
-        <CategoryCreateFlow v-else @back-to-list="page = 'list'" />
+        <RouterView />
+      </template>
+      <template v-else-if="isAdmin && isBookRoute">
+        <nav class="nav-tabs" aria-label="Quản lý sách">
+          <button class="tab-btn" @click="goHome">Trang chủ</button>
+          <button
+            class="tab-btn"
+            :class="{ active: route.name === 'books' }"
+            @click="router.push({ name: 'books' })"
+          >
+            Sách
+          </button>
+          <button
+            class="tab-btn"
+            :class="{ active: route.name === 'book-create' }"
+            @click="router.push({ name: 'book-create' })"
+          >
+            Thêm sách
+          </button>
+        </nav>
+        <RouterView />
       </template>
     </template>
   </main>

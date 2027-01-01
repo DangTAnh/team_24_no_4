@@ -1,5 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { deleteCategory, fetchCategories } from '../api/categories'
 
 const props = defineProps({
@@ -9,7 +10,10 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['go-create'])
+const emit = defineEmits(['go-create', 'go-edit'])
+
+const route = useRoute()
+const router = useRouter()
 
 const searchInput = ref('')
 const activeQuery = ref('')
@@ -107,6 +111,17 @@ function goToPage(targetPage) {
   loadCategories()
 }
 
+function goCreate() {
+  emit('go-create')
+  router.push({ name: 'category-create' })
+}
+
+function goEdit(item) {
+  clearActionMessages()
+  emit('go-edit', item.id)
+  router.push({ name: 'category-edit', params: { id: String(item.id) } })
+}
+
 function openDeleteModal(item) {
   clearActionMessages()
   deleteTarget.value = item
@@ -147,6 +162,10 @@ watch(
 )
 
 onMounted(() => {
+  if (typeof route.query.notice === 'string' && route.query.notice.trim() !== '') {
+    actionError.value = route.query.notice
+    router.replace({ name: 'categories' })
+  }
   loadCategories()
 })
 
@@ -184,7 +203,7 @@ defineExpose({ loadCategories })
         </button>
       </form>
 
-      <button type="button" class="btn btn-primary" @click="emit('go-create')">
+      <button type="button" class="btn btn-primary" @click="goCreate">
         + Thêm thể loại
       </button>
     </div>
@@ -202,7 +221,7 @@ defineExpose({ loadCategories })
     </div>
 
     <template v-else>
-      <div class="result-meta" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px">
+      <div class="result-meta result-meta-bar">
         <span v-if="loading">Đang tải dữ liệu...</span>
         <span v-else>
           Số thể loại tìm thấy: <strong>{{ total }}</strong>
@@ -211,12 +230,11 @@ defineExpose({ loadCategories })
           </template>
         </span>
 
-        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem">
+        <label class="limit-picker">
           <span>Hiển thị:</span>
           <select
             v-model.number="limit"
-            class="input"
-            style="width: auto; padding: 4px 8px"
+            class="input limit-select"
             @change="handleLimitChange"
           >
             <option :value="10">10 dòng / trang</option>
@@ -241,7 +259,7 @@ defineExpose({ loadCategories })
               <th>Tên thể loại</th>
               <th style="width: 110px">Thứ tự</th>
               <th style="width: 120px">Số đầu sách</th>
-              <th style="width: 100px">Thao tác</th>
+              <th style="width: 165px">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -254,14 +272,24 @@ defineExpose({ loadCategories })
               <td>{{ item.sort_order }}</td>
               <td>{{ item.book_count ?? 0 }}</td>
               <td>
-                <button
-                  type="button"
-                  class="btn btn-sm btn-danger"
-                  :disabled="deleting"
-                  @click="openDeleteModal(item)"
-                >
-                  Xóa
-                </button>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    :disabled="deleting"
+                    @click="goEdit(item)"
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-danger"
+                    :disabled="deleting"
+                    @click="openDeleteModal(item)"
+                  >
+                    Xóa
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -306,12 +334,12 @@ defineExpose({ loadCategories })
           Xác nhận xóa thể loại
         </h2>
         <p style="margin: 0 0 12px; color: #334155">
-          Bạn có chắc muốn xóa thể loại
+          Bạn có chắc chắn muốn xóa thể loại
           <strong>{{ deleteTarget.name }}</strong>
           (<span class="code-pill">{{ deleteTarget.code }}</span>)?
         </p>
         <p v-if="(deleteTarget.book_count ?? 0) > 0" class="alert alert-error" style="margin-bottom: 12px">
-          Thể loại này đang có <strong>{{ deleteTarget.book_count }}</strong> đầu sách liên kết nên hệ thống sẽ chặn xóa.
+          Thể loại đang có sách, không thể xóa.
         </p>
         <div class="actions">
           <button type="button" class="btn btn-secondary" :disabled="deleting" @click="cancelDelete">
