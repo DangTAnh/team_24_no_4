@@ -27,53 +27,96 @@ async function submit() {
 </script>
 
 <template>
-  <form class="card login" novalidate @submit.prevent="submit">
-    <div>
-      <p class="library-name">Thư viện · Team 24</p>
-      <h1>Đăng nhập</h1>
+  <form class="blk login" novalidate @submit.prevent="submit">
+    <div class="login-brand">
+      <span class="login-system">No4 · Quản lý thư viện</span>
+      <h1>ĐĂNG NHẬP</h1>
     </div>
+
     <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
-    <label>
-      Email hoặc mã thủ thư
-      <span v-if="errors.login" class="field-error">{{ errors.login }}</span>
-      <input v-model.trim="username" class="input" name="login" autocomplete="username" required />
-    </label>
-    <label>
-      Mật khẩu
-      <span v-if="errors.password" class="field-error">{{ errors.password }}</span>
-      <input v-model="password" class="input" name="password" type="password"
-             autocomplete="current-password" required />
-    </label>
-    <button class="btn btn-primary" :disabled="busy">
-      {{ busy ? 'Đang đăng nhập…' : 'Đăng nhập' }}
-    </button>
+
+    <div class="fr login-fr">
+      <label for="login-username">Người dùng</label>
+      <div class="ctl">
+        <input
+          id="login-username"
+          v-model.trim="username"
+          class="input"
+          :class="{ 'has-error': Boolean(errors.login) }"
+          name="login"
+          placeholder="Email bạn đọc hoặc mã thủ thư"
+          autocomplete="username"
+          required
+        />
+        <span v-if="errors.login" class="field-error">{{ errors.login }}</span>
+      </div>
+    </div>
+
+    <div class="fr login-fr">
+      <label for="login-password">Mật khẩu</label>
+      <div class="ctl">
+        <input
+          id="login-password"
+          v-model="password"
+          class="input"
+          :class="{ 'has-error': Boolean(errors.password) }"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+        />
+        <span v-if="errors.password" class="field-error">{{ errors.password }}</span>
+      </div>
+    </div>
+
+    <div class="btns">
+      <button class="btn btn-primary login-submit" :disabled="busy">
+        {{ busy ? 'Đang đăng nhập…' : 'Đăng nhập' }}
+      </button>
+    </div>
   </form>
 </template>
 
 <style scoped>
 .login {
-  display: grid;
-  gap: 20px;
-  max-width: 420px;
-  margin: 12vh auto 0;
-  padding: clamp(20px, 5vw, 36px);
-  box-shadow: 0 12px 40px #1725540a;
+  max-width: 520px;
+  margin: 11vh auto 0;
+  padding: 22px 28px 26px;
+  border-top: 4px solid var(--sky);
 }
 
-.library-name {
-  margin: 0;
-  color: #1d4ed8;
+.login-brand {
+  margin-bottom: 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.login-system {
+  display: block;
+  font-size: 12px;
   font-weight: 600;
+  color: var(--ink-subtle);
+  letter-spacing: 0.03em;
 }
 
-h1 {
-  margin: 4px 0 0;
-  font-size: 1.7rem;
+.login-brand h1 {
+  margin: 3px 0 0;
+  font-size: 18px;
+  color: var(--sky-d);
 }
 
-label {
-  display: grid;
-  gap: 6px;
-  font-weight: 500;
+.login-fr {
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+
+.login-submit {
+  min-width: 140px;
+  padding: 7px 22px;
+}
+
+@media (max-width: 540px) {
+  .login-fr {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

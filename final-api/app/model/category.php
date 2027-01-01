@@ -57,6 +57,20 @@ function list_categories(string $query, int $limit, int $offset): array
     return $stmt->fetchAll();
 }
 
+function list_all_categories(): array
+{
+    $stmt = db()->query(
+        'SELECT id, code, name, sort_order FROM categories ORDER BY sort_order ASC, id ASC'
+    );
+    $rows = $stmt->fetchAll();
+    foreach ($rows as &$row) {
+        $row['id'] = (int) $row['id'];
+        $row['sort_order'] = (int) $row['sort_order'];
+    }
+    unset($row);
+    return $rows;
+}
+
 function find_category_by_id(int $id): ?array
 {
     $stmt = db()->prepare(
@@ -64,20 +78,41 @@ function find_category_by_id(int $id): ?array
     );
     $stmt->execute([':id' => $id]);
     $row = $stmt->fetch();
-    return $row !== false ? $row : null;
+    if ($row === false) {
+        return null;
+    }
+    $row['id'] = (int) $row['id'];
+    $row['sort_order'] = (int) $row['sort_order'];
+    return $row;
 }
 
-function category_code_exists(string $code): bool
+function category_code_exists(string $code, ?int $excludeId = null): bool
 {
-    $stmt = db()->prepare('SELECT id FROM categories WHERE LOWER(code) = LOWER(:code) LIMIT 1');
-    $stmt->execute([':code' => $code]);
+    $sql = 'SELECT id FROM categories WHERE LOWER(code) = LOWER(:code)';
+    $params = [':code' => $code];
+    if ($excludeId !== null) {
+        $sql .= ' AND id <> :exclude_id';
+        $params[':exclude_id'] = $excludeId;
+    }
+    $sql .= ' LIMIT 1';
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
     return $stmt->fetch() !== false;
 }
 
-function category_name_exists(string $name): bool
+function category_name_exists(string $name, ?int $excludeId = null): bool
 {
-    $stmt = db()->prepare('SELECT id FROM categories WHERE LOWER(name) = LOWER(:name) LIMIT 1');
-    $stmt->execute([':name' => $name]);
+    $sql = 'SELECT id FROM categories WHERE LOWER(name) = LOWER(:name)';
+    $params = [':name' => $name];
+    if ($excludeId !== null) {
+        $sql .= ' AND id <> :exclude_id';
+        $params[':exclude_id'] = $excludeId;
+    }
+    $sql .= ' LIMIT 1';
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
     return $stmt->fetch() !== false;
 }
 
@@ -99,6 +134,21 @@ function create_category(string $code, string $name, int $sortOrder): array
         'name' => $name,
         'sort_order' => $sortOrder,
     ];
+}
+
+function update_category(int $id, string $code, string $name, int $sortOrder): ?array
+{
+    $stmt = db()->prepare(
+        'UPDATE categories SET code = :code, name = :name, sort_order = :sort_order WHERE id = :id'
+    );
+    $stmt->execute([
+        ':id' => $id,
+        ':code' => $code,
+        ':name' => $name,
+        ':sort_order' => $sortOrder,
+    ]);
+
+    return find_category_by_id($id);
 }
 
 function count_books_in_category(int $categoryId): int

@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/common.php';
 require_once __DIR__ . '/../model/category.php';
 
-function validate_category_input(array $input): array
+function validate_category_input(array $input, ?int $excludeId = null): array
 {
     $errors = [];
 
@@ -61,11 +61,11 @@ function validate_category_input(array $input): array
         }
     }
 
-    if (!isset($errors['code']) && category_code_exists($code)) {
+    if (!isset($errors['code']) && category_code_exists($code, $excludeId)) {
         $errors['code'] = 'Mã thể loại đã tồn tại.';
     }
 
-    if (!isset($errors['name']) && category_name_exists($name)) {
+    if (!isset($errors['name']) && category_name_exists($name, $excludeId)) {
         $errors['name'] = 'Tên thể loại đã tồn tại.';
     }
 
@@ -107,6 +107,21 @@ function category_list_controller(array $query): array
     ];
 }
 
+function category_detail_controller(mixed $rawId): array
+{
+    $id = positive_integer($rawId, 'id');
+    $category = find_category_by_id($id);
+    if ($category === null) {
+        throw new ApiException(404, 'Không tìm thấy thể loại.');
+    }
+    return $category;
+}
+
+function category_options_controller(): array
+{
+    return ['items' => list_all_categories()];
+}
+
 function category_create_controller(array $input, bool $validateOnly): array
 {
     $validated = validate_category_input($input);
@@ -118,8 +133,54 @@ function category_create_controller(array $input, bool $validateOnly): array
         return create_category($validated['code'], $validated['name'], $validated['sort_order']);
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') {
-            $message = 'Mã hoặc tên thể loại đã tồn tại.';
-            throw new ApiException(422, $message, ['code' => $message]);
+            $errors = [];
+            if (category_code_exists($validated['code'])) {
+                $errors['code'] = 'Mã thể loại đã tồn tại.';
+            }
+            if (category_name_exists($validated['name'])) {
+                $errors['name'] = 'Tên thể loại đã tồn tại.';
+            }
+            if ($errors === []) {
+                $errors['code'] = 'Mã hoặc tên thể loại đã tồn tại.';
+            }
+            throw new ApiException(422, 'Dữ liệu thể loại chưa hợp lệ.', $errors);
+        }
+        throw $e;
+    }
+}
+
+function category_update_controller(mixed $rawId, array $input, bool $validateOnly): array
+{
+    $id = positive_integer($rawId, 'id');
+    $existing = find_category_by_id($id);
+    if ($existing === null) {
+        throw new ApiException(404, 'Không tìm thấy thể loại.');
+    }
+
+    $validated = validate_category_input($input, $id);
+    if ($validateOnly) {
+        return ['id' => $id] + $validated;
+    }
+
+    try {
+        $updated = update_category($id, $validated['code'], $validated['name'], $validated['sort_order']);
+        if ($updated === null) {
+            throw new ApiException(404, 'Không tìm thấy thể loại.');
+        }
+        return $updated;
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            $errors = [];
+            if (category_code_exists($validated['code'], $id)) {
+                $errors['code'] = 'Mã thể loại đã tồn tại.';
+            }
+            if (category_name_exists($validated['name'], $id)) {
+                $errors['name'] = 'Tên thể loại đã tồn tại.';
+            }
+            if ($errors === []) {
+                $errors['code'] = 'Mã hoặc tên thể loại đã tồn tại.';
+            }
+            throw new ApiException(422, 'Dữ liệu thể loại chưa hợp lệ.', $errors);
         }
         throw $e;
     }
@@ -137,8 +198,8 @@ function category_delete_controller(mixed $rawId): array
     if ($bookCount > 0) {
         throw new ApiException(
             409,
-            "Không thể xóa thể loại \"{$category['name']}\" vì vẫn còn {$bookCount} đầu sách thuộc thể loại này.",
-            ['id' => 'Thể loại đang có sách liên kết.']
+            'Thể loại đang có sách, không thể xóa.',
+            ['id' => 'Thể loại đang có sách, không thể xóa.']
         );
     }
 
@@ -150,8 +211,8 @@ function category_delete_controller(mixed $rawId): array
         if ($e->getCode() === '23000') {
             throw new ApiException(
                 409,
-                "Không thể xóa thể loại \"{$category['name']}\" vì vẫn còn sách thuộc thể loại này.",
-                ['id' => 'Thể loại đang có sách liên kết.']
+                'Thể loại đang có sách, không thể xóa.',
+                ['id' => 'Thể loại đang có sách, không thể xóa.']
             );
         }
         throw $e;

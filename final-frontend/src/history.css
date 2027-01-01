@@ -1,53 +1,324 @@
-.no13-scope { font-family: "Segoe UI", Arial, sans-serif; color: #17324d; background: #eaf4fc; font-synthesis: none; --blue: #2b8adb; --dark-blue: #1a5f9e; --line: #bfe0f7; }
-.no13-scope * { box-sizing: border-box; }
-.no13-scope { margin: 0; font-size: 14px; }
-.no13-scope .panel { background: white; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 4px #2b8adb14; padding: 24px 28px 30px; }
-.no13-scope h1 { margin: 0 0 24px; color: var(--dark-blue); font-size: 21px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
-.no13-scope .filters { max-width: 740px; margin: 0 auto 26px; }
-.no13-scope .field { display: grid; grid-template-columns: 155px minmax(0, 1fr); align-items: start; gap: 16px; margin: 12px 0; }
-.no13-scope .field > label { padding-top: 8px; }
-.no13-scope input, .no13-scope select, .no13-scope button { font: inherit; }
-.no13-scope input { height: 35px; width: 330px; max-width: 100%; padding: 6px 10px; border: 1px solid #8cc4ee; border-radius: 3px; background: white; color: #17324d; }
-.no13-scope input[type=date] { width: 210px; }
-.no13-scope select { padding: 7px 30px 7px 9px; border: 1px solid #8cc4ee; border-radius: 3px; color: #17324d; background: white; margin-left: 9px; }
-.no13-scope input:focus, .no13-scope select:focus { outline: 2px solid #a6cff1; outline-offset: 1px; border-color: var(--dark-blue); }
-.no13-scope input[aria-invalid=true] { border-color: #ba3a3a; }
-.no13-scope .form-actions { padding-left: 171px; margin-top: 16px; }
-.no13-scope button, .no13-scope .button { display: inline-block; padding: 6px 13px; border: 1px solid var(--blue); border-radius: 3px; color: var(--dark-blue); background: white; text-decoration: none; cursor: pointer; font-size: 13px; white-space: nowrap; }
-.no13-scope button:hover, .no13-scope .button:hover { background: #ddeefb; }
-.no13-scope button:focus-visible, .no13-scope .button:focus-visible { outline: 2px solid var(--dark-blue); outline-offset: 2px; }
-.no13-scope .primary { background: var(--blue); color: white; padding: 8px 22px; }
-.no13-scope .primary:hover { background: var(--dark-blue); }
-.no13-scope .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 1px solid #e5eff7; padding-top: 14px; margin-bottom: 10px; }
-.no13-scope .results-heading p { margin: 0; }
-.no13-scope .results-heading label { white-space: nowrap; font-size: 13px; }
-.no13-scope .table-scroll { overflow-x: auto; }
-.no13-scope table { width: 100%; border-collapse: collapse; line-height: 1.45; }
-.no13-scope th, .no13-scope td { border: 1px solid var(--line); text-align: left; padding: 12px 13px; }
-.no13-scope th { background: #ddeefb; color: var(--dark-blue); font-size: 12px; font-weight: 650; }
-.no13-scope tbody tr:nth-child(even) { background: #f5faff; }
-.no13-scope .item-name { min-width: 175px; font-weight: 500; }
-.no13-scope .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.no13-scope .date { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
-.no13-scope .notice { padding: 26px 20px; border: 1px solid var(--line); border-radius: 4px; background: #f4faff; text-align: center; color: #52728e; }
-.no13-scope .notice p:first-child { margin-top: 0; }
-.no13-scope .error { color: #a83232; border-color: #ebc7c7; background: #fff8f7; }
-.no13-scope .field-error { color: #a83232; font-size: 12px; margin: 6px 0 0; }
-.no13-scope .detail-heading { display: flex; justify-content: space-between; align-items: start; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
-.no13-scope .detail-heading h1 { border: 0; margin-bottom: 0; }
-.no13-scope .detail-context { font-size: 17px; font-weight: 600; }
-.no13-scope .period { color: #52728e; font-size: 13px; }
-.no13-scope .count { margin: 18px 0 14px; }
-.no13-scope .status { border-radius: 3px; padding: 4px 7px; white-space: nowrap; font-size: 12px; display: inline-block; }
-.no13-scope .borrowing { background: #e5f3ff; color: #1a5f9e; }
-.no13-scope .overdue { background: #ffebeb; color: #a52929; }
-.no13-scope .returned { background: #e7f5ec; color: #21683b; }
-.no13-scope .returned_late { background: #fff0da; color: #8d4d0a; }
-@media (max-width: 650px) {
-.no13-scope .panel { padding: 20px 14px; }
-.no13-scope .field { grid-template-columns: 1fr; gap: 5px; }
-.no13-scope .field > label { padding: 0; }
-.no13-scope .form-actions { padding-left: 0; }
-.no13-scope .results-heading { align-items: start; flex-direction: column; gap: 12px; }
-.no13-scope h1 { font-size: 19px; }
+/* Đồng bộ No13 (Lịch sử mượn) với Design Tokens dùng chung tại src/styles/tokens.css */
+.no13-scope {
+  font-family: var(--font-sans);
+  color: var(--ink);
+  font-synthesis: none;
+  margin: 0;
+  font-size: 14px;
+}
+
+.no13-scope * {
+  box-sizing: border-box;
+}
+
+.no13-scope .panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-blk);
+  padding: 18px 26px 24px;
+}
+
+.no13-scope h1 {
+  margin: 0 0 18px;
+  color: var(--sky-d);
+  font-size: 16px;
+  font-weight: 700;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  text-transform: uppercase;
+}
+
+.no13-scope .filters {
+  max-width: var(--form-max);
+  margin: 0 auto 20px;
+}
+
+.no13-scope .field {
+  display: grid;
+  grid-template-columns: var(--form-label-w) minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 16px;
+  margin: 10px 0;
+}
+
+.no13-scope .field > label {
+  padding-top: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.no13-scope input,
+.no13-scope select,
+.no13-scope button {
+  font: inherit;
+}
+
+.no13-scope input {
+  height: 32px;
+  width: 360px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.no13-scope input[type="date"] {
+  width: 210px;
+}
+
+.no13-scope select {
+  padding: 5px 28px 5px 9px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--surface);
+  margin-left: 8px;
+}
+
+.no13-scope input:focus,
+.no13-scope select:focus {
+  outline: none;
+  border-color: var(--sky-d);
+  box-shadow: 0 0 0 3px rgba(43, 138, 219, 0.25);
+}
+
+.no13-scope input[aria-invalid="true"] {
+  border-color: var(--danger-solid);
+}
+
+.no13-scope .form-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.no13-scope button,
+.no13-scope .button {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--sky);
+  border-radius: var(--radius-sm);
+  color: var(--sky-d);
+  background: var(--surface);
+  text-decoration: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.no13-scope button:hover,
+.no13-scope .button:hover {
+  background: var(--sky-l);
+}
+
+.no13-scope button:focus-visible,
+.no13-scope .button:focus-visible {
+  outline: 2px solid var(--sky-d);
+  outline-offset: 2px;
+}
+
+.no13-scope .primary {
+  background: var(--sky);
+  color: #ffffff;
+  padding: 6px 20px;
+}
+
+.no13-scope .primary:hover {
+  background: var(--sky-hover);
+}
+
+.no13-scope .results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid var(--sky-l);
+  padding-top: 14px;
+  margin-bottom: 10px;
+}
+
+.no13-scope .results-heading p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.no13-scope .results-heading label {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sky-d);
+}
+
+.no13-scope .table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.no13-scope table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.45;
+  font-size: 13.5px;
+}
+
+.no13-scope th,
+.no13-scope td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--sky-l);
+}
+
+.no13-scope th {
+  background: var(--sky);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--sky-d);
+}
+
+.no13-scope tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.no13-scope tbody tr:hover td {
+  background: var(--sky-xl);
+}
+
+.no13-scope .item-name {
+  min-width: 175px;
+  font-weight: 600;
+}
+
+.no13-scope .number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.no13-scope .date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.no13-scope .notice {
+  padding: 24px 18px;
+  border: 1px dashed var(--input-border);
+  border-radius: var(--radius-md);
+  background: var(--sky-xl);
+  text-align: center;
+  color: var(--ink-subtle);
+}
+
+.no13-scope .notice p:first-child {
+  margin-top: 0;
+}
+
+.no13-scope .error {
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+  border-style: solid;
+  background: var(--danger-bg);
+}
+
+.no13-scope .field-error {
+  color: var(--danger-fg);
+  font-size: 12.5px;
+  margin: 4px 0 0;
+}
+
+.no13-scope .detail-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+
+.no13-scope .detail-heading h1 {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.no13-scope .detail-context {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+
+.no13-scope .period {
+  color: var(--ink-subtle);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.no13-scope .count {
+  margin: 12px 0;
+  font-weight: 600;
+}
+
+.no13-scope .status {
+  border-radius: 9px;
+  padding: 1px 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.no13-scope .borrowing {
+  background: var(--sky-l);
+  color: var(--sky-d);
+  border-color: var(--line);
+}
+
+.no13-scope .overdue {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-color: var(--danger-border);
+}
+
+.no13-scope .returned {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border-color: var(--ok-border);
+}
+
+.no13-scope .returned_late {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-color: var(--warn-border);
+}
+
+@media (max-width: 680px) {
+  .no13-scope .panel {
+    padding: 16px 14px;
+  }
+
+  .no13-scope .field {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .no13-scope .field > label {
+    padding: 0;
+  }
+
+  .no13-scope .results-heading {
+    align-items: start;
+    flex-direction: column;
+    gap: 10px;
+  }
 }
