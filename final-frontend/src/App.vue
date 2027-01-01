@@ -21,7 +21,7 @@ const isAdmin = computed(() => account.value?.role === 'admin')
 
 const adminSections = [
   { label: 'Thể loại', routeName: 'categories', primary: true },
-  { label: 'Sách', routeName: null },
+  { label: 'Sách', routeName: 'books', primary: true },
   { label: 'Bạn đọc', routeName: null },
   { label: 'Mượn sách', routeName: null },
   { label: 'Sổ cái', routeName: null },
