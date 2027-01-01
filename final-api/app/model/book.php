@@ -146,3 +146,58 @@ function find_book_by_id(int $id): ?array
     $row = $stmt->fetch();
     return $row !== false ? normalize_book_row($row) : null;
 }
+
+function book_isbn_exists(string $isbn, ?int $excludeId = null): bool
+{
+    $sql = 'SELECT id FROM books WHERE isbn = :isbn';
+    $params = [':isbn' => $isbn];
+    if ($excludeId !== null) {
+        $sql .= ' AND id <> :exclude_id';
+        $params[':exclude_id'] = $excludeId;
+    }
+    $sql .= ' LIMIT 1';
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetch() !== false;
+}
+
+function create_book(array $data): array
+{
+    $stmt = db()->prepare(
+        'INSERT INTO books (category_id, isbn, name, author, publisher, publish_year, shelf, quantity, cover, description)
+         VALUES (:category_id, :isbn, :name, :author, :publisher, :publish_year, :shelf, :quantity, :cover, :description)'
+    );
+    $stmt->bindValue(':category_id', $data['category_id'], PDO::PARAM_INT);
+    $stmt->bindValue(':isbn', $data['isbn'], $data['isbn'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':name', $data['name'], PDO::PARAM_STR);
+    $stmt->bindValue(':author', $data['author'], PDO::PARAM_STR);
+    $stmt->bindValue(':publisher', $data['publisher'], $data['publisher'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':publish_year', $data['publish_year'], $data['publish_year'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+    $stmt->bindValue(':shelf', $data['shelf'], $data['shelf'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':quantity', $data['quantity'], PDO::PARAM_INT);
+    $stmt->bindValue(':cover', $data['cover'], $data['cover'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->bindValue(':description', $data['description'], $data['description'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+    $stmt->execute();
+
+    $newId = (int) db()->lastInsertId();
+    return find_book_by_id($newId) ?? [
+        'id' => $newId,
+        'category_id' => $data['category_id'],
+        'category_code' => $data['category_code'] ?? '',
+        'category_name' => $data['category_name'] ?? '',
+        'isbn' => $data['isbn'],
+        'name' => $data['name'],
+        'author' => $data['author'],
+        'publisher' => $data['publisher'],
+        'publish_year' => $data['publish_year'],
+        'shelf' => $data['shelf'],
+        'quantity' => $data['quantity'],
+        'borrowed_count' => 0,
+        'available_count' => $data['quantity'],
+        'status' => 'available',
+        'cover' => $data['cover'],
+        'cover_url' => $data['cover'] !== null ? '/web/cover/' . rawurlencode($data['cover']) : null,
+        'description' => $data['description'],
+    ];
+}
