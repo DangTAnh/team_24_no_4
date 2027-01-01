@@ -202,6 +202,8 @@ function validate_book_input(array $input, ?int $excludeId = null): array
                     || !in_array($ext, ['jpg', 'jpeg', 'png'], true)
                     || !is_file($coverPath)) {
                     $errors['cover'] = BOOK_COVER_ERROR;
+                } elseif (book_cover_exists($trimmedCover, $excludeId)) {
+                    $errors['cover'] = 'Ảnh bìa đã được sử dụng cho đầu sách khác.';
                 } else {
                     $cover = $trimmedCover;
                 }
@@ -277,7 +279,7 @@ function book_create_controller(array $input, bool $validateOnly): array
     }
 }
 
-function book_cover_upload_controller(array $files): array
+function book_cover_upload_controller(array $files, bool $validateOnly = false): array
 {
     if (!isset($files['cover']) || !is_array($files['cover'])) {
         throw new ApiException(422, BOOK_COVER_ERROR, ['cover' => BOOK_COVER_ERROR]);
@@ -312,6 +314,10 @@ function book_cover_upload_controller(array $files): array
         throw new ApiException(422, BOOK_COVER_ERROR, ['cover' => BOOK_COVER_ERROR]);
     }
 
+    if ($validateOnly) {
+        return ['valid' => true];
+    }
+
     $dir = book_cover_dir();
     if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
         throw new RuntimeException('Không thể tạo thư mục lưu ảnh bìa.');
@@ -328,6 +334,34 @@ function book_cover_upload_controller(array $files): array
         'filename' => $filename,
         'url' => '/web/cover/' . rawurlencode($filename),
     ];
+}
+
+function book_cover_delete_unused_controller(mixed $rawFilename): array
+{
+    if (!is_string($rawFilename)) {
+        throw new ApiException(422, 'Tên tệp ảnh bìa không hợp lệ.', ['filename' => 'Tên tệp không hợp lệ.']);
+    }
+    $filename = trim($rawFilename);
+    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    if ($filename === ''
+        || mb_strlen($filename, 'UTF-8') > 250
+        || !preg_match('/^cover_[a-f0-9]+\.(?:jpg|jpeg|png)$/', $filename)
+        || !in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
+        throw new ApiException(422, 'Tên tệp ảnh bìa không hợp lệ.', ['filename' => 'Tên tệp không hợp lệ.']);
+    }
+
+    if (book_cover_exists($filename)) {
+        throw new ApiException(409, 'Ảnh bìa đang được sử dụng, không thể xóa.', [
+            'filename' => 'Ảnh bìa đang được sử dụng.',
+        ]);
+    }
+
+    $path = book_cover_dir() . '/' . $filename;
+    if (is_file($path)) {
+        @unlink($path);
+    }
+
+    return ['filename' => $filename, 'deleted' => true];
 }
 
 function parse_book_status_filter(array $query): string

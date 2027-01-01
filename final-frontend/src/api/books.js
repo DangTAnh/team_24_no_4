@@ -42,11 +42,12 @@ export function createBook(payload) {
   })
 }
 
-export async function uploadBookCover(file) {
+export async function uploadBookCover(file, { validateOnly = false } = {}) {
   const formData = new FormData()
   formData.append('cover', file)
 
-  const response = await fetch(`${API_BASE}/api/books/cover.php`, {
+  const query = validateOnly ? '?validate_only=1' : ''
+  const response = await fetch(`${API_BASE}/api/books/cover.php${query}`, {
     method: 'POST',
     credentials: 'include',
     body: formData,
@@ -68,4 +69,11 @@ export async function uploadBookCover(file) {
   }
 
   return payload.data
+}
+
+export function deleteUnusedBookCover(filename) {
+  const params = new URLSearchParams({ filename: String(filename) })
+  return request(`/api/books/cover.php?${params.toString()}`, {
+    method: 'DELETE',
+  })
 }

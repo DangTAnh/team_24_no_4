@@ -52,12 +52,13 @@ async function apiJson(urlPath, { method = 'GET', cookie = null, body = undefine
   return { status: res.status, json }
 }
 
-async function uploadCover(cookie, filename, bytes, mimeType) {
+async function uploadCover(cookie, filename, bytes, mimeType, { validateOnly = false } = {}) {
   const form = new FormData()
   form.append('cover', new Blob([bytes], { type: mimeType }), filename)
   const headers = {}
   if (cookie) headers.cookie = cookie
-  const res = await fetch(`${API_HOST}/api/books/cover.php`, {
+  const query = validateOnly ? '?validate_only=1' : ''
+  const res = await fetch(`${API_HOST}/api/books/cover.php${query}`, {
     method: 'POST',
     headers,
     body: form,
@@ -224,7 +225,35 @@ try {
   )
   assert.equal(hugePng.status, 422)
 
-  // Upload ảnh PNG hợp lệ
+  // Validate ảnh bìa ở Bước 1 (validate_only=1) không tạo file rác trên đĩa
+  const filesBeforeValidate = fs.readdirSync(COVER_DIR)
+  const validOnlyPng = await uploadCover(adminCookie, 'check.png', VALID_PNG_BYTES, 'image/png', {
+    validateOnly: true,
+  })
+  assert.equal(validOnlyPng.status, 200)
+  assert.equal(validOnlyPng.json.data.valid, true)
+  assert.deepEqual(fs.readdirSync(COVER_DIR), filesBeforeValidate)
+  const invalidOnlyFake = await uploadCover(
+    adminCookie,
+    'fake.jpg',
+    Buffer.from('not an image'),
+    'image/jpeg',
+    { validateOnly: true },
+  )
+  assert.equal(invalidOnlyFake.status, 422)
+
+  // Upload ảnh PNG hợp lệ và kiểm tra xóa ảnh tạm chưa dùng
+  const orphanUpload = await uploadCover(adminCookie, 'orphan.png', VALID_PNG_BYTES, 'image/png')
+  assert.equal(orphanUpload.status, 201)
+  assert.ok(fs.existsSync(path.join(COVER_DIR, orphanUpload.json.data.filename)))
+  const deleteOrphan = await apiJson(
+    `/api/books/cover.php?filename=${encodeURIComponent(orphanUpload.json.data.filename)}`,
+    { method: 'DELETE', cookie: adminCookie },
+  )
+  assert.equal(deleteOrphan.status, 200)
+  assert.equal(fs.existsSync(path.join(COVER_DIR, orphanUpload.json.data.filename)), false)
+
+  // Upload ảnh PNG hợp lệ để gắn vào sách
   const uploaded = await uploadCover(adminCookie, 'demo-cover.png', VALID_PNG_BYTES, 'image/png')
   assert.equal(uploaded.status, 201)
   assert.match(uploaded.json.data.filename, /^cover_[a-f0-9]+\.png$/)
@@ -296,6 +325,27 @@ try {
   assert.equal(singleBookRes.json.data.status, 'available')
   const singleBookId = singleBookRes.json.data.id
   createdBookIds.push(singleBookId)
+
+  // Không cho gán trùng ảnh bìa của sách này sang sách khác và không cho xóa ảnh đang dùng
+  const reusedCoverRes = await apiJson('/api/books/index.php?validate_only=1', {
+    method: 'POST',
+    cookie: adminCookie,
+    body: {
+      category_id: catId,
+      name: 'Sách dùng trùng ảnh bìa',
+      author: 'Tác giả',
+      quantity: 1,
+      cover: uploaded.json.data.filename,
+    },
+  })
+  assert.equal(reusedCoverRes.status, 422)
+  assert.equal(reusedCoverRes.json.errors.cover, 'Ảnh bìa đã được sử dụng cho đầu sách khác.')
+
+  const deleteUsedCover = await apiJson(
+    `/api/books/cover.php?filename=${encodeURIComponent(uploaded.json.data.filename)}`,
+    { method: 'DELETE', cookie: adminCookie },
+  )
+  assert.equal(deleteUsedCover.status, 409)
 
   // 4. No5: Tìm kiếm theo thể loại, từ khóa (tên, tác giả, ISBN có gạch ngang, NXB, wildcard), phân trang
   for (const kw of [

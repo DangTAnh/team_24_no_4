@@ -2,7 +2,12 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchAllCategories } from '../api/categories'
-import { createBook, uploadBookCover, validateBook } from '../api/books'
+import {
+  createBook,
+  deleteUnusedBookCover,
+  uploadBookCover,
+  validateBook,
+} from '../api/books'
 
 const COVER_MAX_BYTES = 2 * 1024 * 1024
 const COVER_ERROR_MSG = 'Ảnh bìa phải là jpg, jpeg, png và không quá 2MB.'
@@ -138,30 +143,47 @@ async function loadCategories() {
 }
 
 async function goToConfirm() {
-  const existingCoverErr = fieldErrors.cover
-  clearErrors()
-  if (existingCoverErr) {
-    fieldErrors.cover = existingCoverErr
-    generalError.value = 'Vui lòng kiểm tra lại thông tin đã nhập.'
+  if (submitting.value) {
     return
   }
-
+  const existingCoverErr = fieldErrors.cover
+  clearErrors()
   submitting.value = true
   try {
-    const validated = await validateBook(buildPayload(null))
-    confirmedData.value = validated
-    form.category_id = String(validated.category_id)
-    form.isbn = validated.isbn ?? ''
-    form.name = validated.name
-    form.author = validated.author
-    form.publisher = validated.publisher ?? ''
-    form.publish_year = validated.publish_year != null ? String(validated.publish_year) : ''
-    form.shelf = validated.shelf ?? ''
-    form.quantity = String(validated.quantity)
-    form.description = validated.description ?? ''
-    step.value = 'confirm'
-  } catch (err) {
-    applyApiErrors(err)
+    let coverErr = existingCoverErr
+    if (coverFile.value && !coverErr) {
+      try {
+        await uploadBookCover(coverFile.value, { validateOnly: true })
+      } catch (err) {
+        coverErr = err?.errors?.cover || err.message || COVER_ERROR_MSG
+      }
+    }
+
+    let validated = null
+    try {
+      validated = await validateBook(buildPayload(null))
+    } catch (err) {
+      applyApiErrors(err)
+    }
+
+    if (coverErr) {
+      fieldErrors.cover = coverErr
+      generalError.value = generalError.value || 'Vui lòng kiểm tra lại thông tin đã nhập.'
+    }
+
+    if (validated && !coverErr) {
+      confirmedData.value = validated
+      form.category_id = String(validated.category_id)
+      form.isbn = validated.isbn ?? ''
+      form.name = validated.name
+      form.author = validated.author
+      form.publisher = validated.publisher ?? ''
+      form.publish_year = validated.publish_year != null ? String(validated.publish_year) : ''
+      form.shelf = validated.shelf ?? ''
+      form.quantity = String(validated.quantity)
+      form.description = validated.description ?? ''
+      step.value = 'confirm'
+    }
   } finally {
     submitting.value = false
   }
@@ -173,20 +195,29 @@ function backToEdit() {
 }
 
 async function confirmAndSave() {
+  if (submitting.value) {
+    return
+  }
   clearErrors()
   submitting.value = true
+  let uploadedInThisAttempt = ''
   try {
     let coverFilename = uploadedCoverFilename.value || null
     if (coverFile.value && !coverFilename) {
       const uploaded = await uploadBookCover(coverFile.value)
       coverFilename = uploaded.filename
-      uploadedCoverFilename.value = coverFilename
+      uploadedInThisAttempt = coverFilename
     }
 
     const saved = await createBook(buildPayload(coverFilename))
+    uploadedCoverFilename.value = coverFilename || ''
     createdBook.value = saved
     step.value = 'done'
   } catch (err) {
+    if (uploadedInThisAttempt) {
+      deleteUnusedBookCover(uploadedInThisAttempt).catch(() => {})
+      uploadedCoverFilename.value = ''
+    }
     applyApiErrors(err)
     if (err?.status === 422) {
       step.value = 'input'
@@ -378,10 +409,8 @@ onBeforeUnmount(() => {
           <input
             id="book-quantity"
             v-model="form.quantity"
-            type="number"
-            min="1"
-            max="999"
-            step="1"
+            type="text"
+            inputmode="numeric"
             class="input"
             :class="{ 'has-error': Boolean(fieldErrors.quantity) }"
           />

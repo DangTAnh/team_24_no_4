@@ -52,6 +52,9 @@ function buildPayload() {
 }
 
 async function goToConfirm() {
+  if (submitting.value) {
+    return
+  }
   clearErrors()
   submitting.value = true
   try {
@@ -73,6 +76,9 @@ function backToEdit() {
 }
 
 async function confirmAndSave() {
+  if (submitting.value) {
+    return
+  }
   clearErrors()
   submitting.value = true
   try {
@@ -174,10 +180,8 @@ function goHome() {
         <input
           id="cat-order"
           v-model="form.sort_order"
-          type="number"
-          min="0"
-          max="999"
-          step="1"
+          type="text"
+          inputmode="numeric"
           class="input"
           :class="{ 'has-error': Boolean(fieldErrors.sort_order) }"
           placeholder="Ví dụ: 10"

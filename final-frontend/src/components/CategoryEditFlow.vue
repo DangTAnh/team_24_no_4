@@ -15,6 +15,7 @@ const categoryId = computed(() => String(route.params.id ?? '').trim())
 
 const step = ref('input') // 'input' | 'confirm' | 'done'
 const loading = ref(true)
+const loadFailed = ref(false)
 const submitting = ref(false)
 const generalError = ref('')
 const updatedItem = ref(null)
@@ -70,6 +71,7 @@ async function loadCategory() {
   }
 
   clearErrors()
+  loadFailed.value = false
   step.value = 'input'
   updatedItem.value = null
 
@@ -103,6 +105,7 @@ async function loadCategory() {
       })
       return
     }
+    loadFailed.value = true
     generalError.value = err.message || 'Không thể tải thông tin thể loại.'
   } finally {
     if (seq === loadSeq) {
@@ -113,6 +116,9 @@ async function loadCategory() {
 }
 
 async function goToConfirm() {
+  if (submitting.value || loadFailed.value) {
+    return
+  }
   clearErrors()
   submitting.value = true
   try {
@@ -137,10 +143,14 @@ async function goToConfirm() {
 
 function backToEdit() {
   clearErrors()
+  loadFailed.value = false
   step.value = 'input'
 }
 
 async function confirmAndSave() {
+  if (submitting.value) {
+    return
+  }
   clearErrors()
   submitting.value = true
   try {
@@ -218,8 +228,13 @@ onBeforeUnmount(() => {
         {{ generalError }}
       </div>
 
+      <div v-if="loadFailed" class="actions">
+        <button type="button" class="btn btn-secondary" @click="goList">Về danh sách</button>
+        <button type="button" class="btn btn-primary" @click="loadCategory">Thử lại</button>
+      </div>
+
       <!-- Bước 1: Nhập thông tin -->
-      <form v-if="step === 'input'" @submit.prevent="goToConfirm" novalidate>
+      <form v-else-if="step === 'input'" @submit.prevent="goToConfirm" novalidate>
         <div class="form-group">
           <label for="edit-cat-code">
             Mã thể loại <span class="required">*</span>
@@ -259,10 +274,8 @@ onBeforeUnmount(() => {
           <input
             id="edit-cat-order"
             v-model="form.sort_order"
-            type="number"
-            min="0"
-            max="999"
-            step="1"
+            type="text"
+            inputmode="numeric"
             class="input"
             :class="{ 'has-error': Boolean(fieldErrors.sort_order) }"
             placeholder="Ví dụ: 10"

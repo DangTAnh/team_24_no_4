@@ -162,6 +162,21 @@ function book_isbn_exists(string $isbn, ?int $excludeId = null): bool
     return $stmt->fetch() !== false;
 }
 
+function book_cover_exists(string $cover, ?int $excludeId = null): bool
+{
+    $sql = 'SELECT id FROM books WHERE cover = :cover';
+    $params = [':cover' => $cover];
+    if ($excludeId !== null) {
+        $sql .= ' AND id <> :exclude_id';
+        $params[':exclude_id'] = $excludeId;
+    }
+    $sql .= ' LIMIT 1';
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetch() !== false;
+}
+
 function create_book(array $data): array
 {
     $stmt = db()->prepare(
