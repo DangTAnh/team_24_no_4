@@ -9,6 +9,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/web/avatar/': apiTarget,
+      '/web/cover/': apiTarget,
       '/api': {
         target: apiTarget,
         changeOrigin: true,

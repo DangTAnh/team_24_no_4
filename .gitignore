@@ -1,5 +1,7 @@
 node_modules/
 final-frontend/node_modules/
 final-frontend/dist/
+final-api/web/cover/*
+!final-api/web/cover/.gitkeep
 .env
 .DS_Store
